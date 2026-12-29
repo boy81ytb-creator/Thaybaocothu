@@ -1,0 +1,6 @@
+{
+  "name": "Học Toán Thầy Bảo - Cô Thu",
+  "description": "Hệ thống thi trắc nghiệm trực tuyến môn Toán tích hợp đọc file Word (.docx), hiển thị công thức KaTeX và đồng bộ Google Sheet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

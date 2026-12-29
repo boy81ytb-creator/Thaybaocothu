@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Lora", ui-serif, Georgia, Cambria, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle drafting / Cartesian coordinate grid inspired by math notebooks */
+.math-grid-bg {
+  background-color: #f4f7fb;
+  background-image:
+    linear-gradient(to right, rgba(30, 64, 175, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 64, 175, 0.065) 1px, transparent 1px),
+    linear-gradient(to right, rgba(30, 64, 175, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 64, 175, 0.03) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+}
+
+.math-dot-bg {
+  background-color: #f6f8fc;
+  background-image: radial-gradient(rgba(30, 64, 175, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.math-card-shadow {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -12px rgba(30, 58, 138, 0.12);
+}
+
+/* Clean rendering for KaTeX formulas, embedded Word tables, and images */
+.math-content {
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.math-content p {
+  margin-bottom: 0.35rem;
+}
+
+.math-content p:last-child {
+  margin-bottom: 0;
+}
+
+.math-content .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0;
+  margin: 0.5rem 0;
+}
+
+.math-content .katex {
+  font-size: 1.04em;
+}
+
+.math-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.math-content table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 0.92rem;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.math-content th,
+.math-content td {
+  border: 1px solid #cbd5e1;
+  padding: 0.5rem 0.75rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.math-content th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.math-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  border: 1px solid #e2e8f0;
+  margin: 0.75rem auto;
+  display: block;
+  background-color: #ffffff;
+}
+
+@keyframes urgentPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.animate-urgent {
+  animation: urgentPulse 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-urgent {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

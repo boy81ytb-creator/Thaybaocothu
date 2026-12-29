@@ -222,6 +222,22 @@ function normalizeSubmissionRow(raw: Record<string, unknown>, idx: number): Subm
   };
 }
 
+function isGasErrorResponse(obj: Record<string, unknown>): boolean {
+  if (obj.ok === false || obj.success === false || Boolean(obj.error)) return true;
+
+  if (typeof obj.status === 'string') {
+    const st = obj.status.trim().toLowerCase();
+    if (st && st !== 'ok' && st !== 'success') return true;
+  }
+
+  if (typeof obj.result === 'string') {
+    const res = obj.result.trim().toLowerCase();
+    if (res && res !== 'ok' && res !== 'success') return true;
+  }
+
+  return false;
+}
+
 export async function verifyAndFetchAdminData(pass: string): Promise<{
   ok: boolean;
   results: SubmissionRecord[];
@@ -244,12 +260,16 @@ export async function verifyAndFetchAdminData(pass: string): Promise<{
     try {
       json = JSON.parse(text);
     } catch {
-      throw new Error('Phản hồi từ Google Sheet không hợp lệ.');
+      return {
+        ok: false,
+        results: [],
+        message: 'Phản hồi từ Google Sheet không hợp lệ. Vui lòng kiểm tra lại Google Apps Script.',
+      };
     }
 
     if (json && typeof json === 'object' && !Array.isArray(json)) {
       const obj = json as Record<string, unknown>;
-      if (obj.status === 'error' || obj.ok === false || obj.success === false || obj.error) {
+      if (isGasErrorResponse(obj)) {
         return {
           ok: false,
           results: [],
@@ -262,9 +282,23 @@ export async function verifyAndFetchAdminData(pass: string): Promise<{
         (Array.isArray(obj.data) && obj.data) ||
         (Array.isArray(obj.rows) && obj.rows) ||
         (Array.isArray(obj.records) && obj.records) ||
-        [];
+        null;
 
-      const results = rawRows
+      const hasExplicitSuccess =
+        obj.ok === true ||
+        obj.success === true ||
+        (typeof obj.status === 'string' &&
+          ['ok', 'success'].includes(obj.status.trim().toLowerCase()));
+
+      if (!hasExplicitSuccess && rawRows === null) {
+        return {
+          ok: false,
+          results: [],
+          message: String(obj.message ?? 'Mật khẩu quản trị không chính xác.'),
+        };
+      }
+
+      const results = (rawRows || [])
         .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
         .map((r, i) => normalizeSubmissionRow(r, i));
 
@@ -278,7 +312,11 @@ export async function verifyAndFetchAdminData(pass: string): Promise<{
       return { ok: true, results };
     }
 
-    return { ok: true, results: [] };
+    return {
+      ok: false,
+      results: [],
+      message: 'Mật khẩu quản trị không chính xác.',
+    };
   } catch (err) {
     return {
       ok: false,
@@ -360,13 +398,12 @@ export async function submitExamResultToSheet(
     const text = await res.text();
     try {
       const json = JSON.parse(text) as Record<string, unknown>;
-      if (json.status === 'error' || json.ok === false || json.success === false) {
+      if (isGasErrorResponse(json)) {
         throw new Error(String(json.message ?? json.error ?? 'Lỗi lưu dữ liệu'));
       }
     } catch (parseErr) {
-      // If server returned plain text success (non-JSON), still treat HTTP 200 as success unless explicit error thrown
       if (parseErr instanceof Error && parseErr.message !== '' && !text.trim().startsWith('<')) {
-        if (/lỗi|error/i.test(text)) {
+        if (/lỗi|error|unauthorized|sai mật khẩu/i.test(text)) {
           throw parseErr;
         }
       }
@@ -415,14 +452,14 @@ export async function saveExamToSheet(
     const text = await res.text();
     try {
       const json = JSON.parse(text) as Record<string, unknown>;
-      if (json.status === 'error' || json.ok === false || json.success === false) {
+      if (isGasErrorResponse(json)) {
         return {
           ok: false,
           message: String(json.message ?? json.error ?? 'Không thể lưu đề lên Google Sheet.'),
         };
       }
     } catch {
-      if (/error|lỗi|sai mật khẩu/i.test(text)) {
+      if (/error|lỗi|unauthorized|sai mật khẩu/i.test(text)) {
         return { ok: false, message: text.slice(0, 160) };
       }
     }
@@ -466,14 +503,14 @@ export async function deleteExamFromSheet(
     const text = await res.text();
     try {
       const json = JSON.parse(text) as Record<string, unknown>;
-      if (json.status === 'error' || json.ok === false || json.success === false) {
+      if (isGasErrorResponse(json)) {
         return {
           ok: false,
           message: String(json.message ?? json.error ?? 'Không thể xóa đề trên Google Sheet.'),
         };
       }
     } catch {
-      if (/error|lỗi|sai mật khẩu/i.test(text)) {
+      if (/error|lỗi|unauthorized|sai mật khẩu/i.test(text)) {
         return { ok: false, message: text.slice(0, 160) };
       }
     }

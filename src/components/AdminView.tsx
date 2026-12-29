@@ -38,6 +38,7 @@ import type {
   WrongQuestionStat,
 } from '../types/exam';
 import { parseDocxFile } from '../utils/docxParser';
+import { parsePdfFile } from '../utils/pdfParser';
 import { formatScore } from '../utils/mathFormat';
 import { ExamEditor } from './ExamEditor';
 import { MathBrandMark } from './MathBrandMark';
@@ -95,8 +96,10 @@ export function AdminView({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [parsing, setParsing] = useState(false);
+  const [parsingType, setParsingType] = useState<'docx' | 'pdf'>('docx');
   const [parseError, setParseError] = useState('');
   const [parseNote, setParseNote] = useState('');
+  const [parseWarnings, setParseWarnings] = useState<string[]>([]);
 
   const [parsedExams, setParsedExams] = useState<Exam[]>([]);
   const [activePreviewIdx, setActivePreviewIdx] = useState(0);
@@ -218,35 +221,45 @@ export function AdminView({
 
   const maxWrongCount = wrongStats[0]?.wrongCount || 1;
 
-  // Handle .docx file upload & parse
-  const handleProcessDocx = async (file: File) => {
+  // Handle .docx / .pdf file upload & parse
+  const handleProcessFile = async (file: File) => {
     setParseError('');
     setParseNote('');
+    setParseWarnings([]);
     setSaveMessage(null);
 
-    if (!file.name.toLowerCase().endsWith('.docx')) {
-      setParseError('Vui lòng chọn file định dạng Microsoft Word (.docx).');
+    const lowerName = file.name.toLowerCase();
+    const isDocx = lowerName.endsWith('.docx');
+    const isPdf = lowerName.endsWith('.pdf');
+
+    if (!isDocx && !isPdf) {
+      setParseError('Vui lòng chọn file Microsoft Word (.docx) hoặc PDF (.pdf).');
       return;
     }
 
+    setParsingType(isPdf ? 'pdf' : 'docx');
     setParsing(true);
     try {
-      const res = await parseDocxFile(file, {
+      const opts = {
         grade: effectiveGrade,
         mode: configMode,
         durationMinutes: Math.max(1, Number(configDuration) || 45),
         scoring: { ...configScoring },
         bankConfig: configMode === 'bank' ? { ...bankCounts } : undefined,
-      });
+      };
+      const res = isPdf ? await parsePdfFile(file, opts) : await parseDocxFile(file, opts);
       setParsedExams(res.exams);
       setActivePreviewIdx(0);
+      setParseWarnings(res.warnings || []);
       setParseNote(
-        `Đã đọc thành công ${res.exams.length} đề từ "${file.name}"` +
+        `Đã đọc thành công ${res.exams.length} đề từ file ${isPdf ? 'PDF' : 'Word'} "${file.name}"` +
           (res.imageCount > 0 ? ` (đã nén ${res.imageCount} hình ảnh minh họa).` : '.')
       );
     } catch (err) {
       setParseError(
-        err instanceof Error ? err.message : 'Không thể đọc file .docx. Vui lòng thử lại.'
+        err instanceof Error
+          ? err.message
+          : `Không thể đọc file ${isPdf ? '.pdf' : '.docx'}. Vui lòng thử lại.`
       );
       setParsedExams([]);
     } finally {
@@ -425,7 +438,7 @@ export function AdminView({
             }`}
           >
             <Upload className="w-4 h-4" />
-            <span>Tải file .docx & Kho đề</span>
+            <span>Tải file đề & Kho đề</span>
           </button>
         </div>
       </header>
@@ -761,10 +774,10 @@ export function AdminView({
             <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
               <div>
                 <h1 className="text-xl font-bold text-slate-900">
-                  Tải đề từ file Word (.docx)
+                  Tải đề từ file Word (.docx) hoặc PDF (.pdf)
                 </h1>
                 <p className="text-sm text-slate-500 mt-1">
-                  Hệ thống tự động tách mã đề, 3 phần I/II/III, đọc gạch chân đáp án đúng, chuyển công thức Toán OMML sang LaTeX và nén ảnh minh họa ngay trên trình duyệt.
+                  Hệ thống tự động tách mã đề, 3 phần I/II/III, đọc gạch chân đáp án đúng (cả Word và PDF văn bản) và cho phép xem trước, chỉnh sửa trước khi lưu.
                 </p>
               </div>
 
@@ -980,7 +993,7 @@ export function AdminView({
                   e.preventDefault();
                   setIsDragging(false);
                   const file = e.dataTransfer.files?.[0];
-                  if (file) handleProcessDocx(file);
+                  if (file) handleProcessFile(file);
                 }}
                 onClick={() => fileInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
@@ -992,29 +1005,36 @@ export function AdminView({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".docx"
+                  accept=".docx,.pdf"
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) handleProcessDocx(file);
+                    if (file) handleProcessFile(file);
                     e.target.value = '';
                   }}
                 />
                 {parsing ? (
                   <div className="space-y-2 text-sky-600">
                     <Loader2 className="w-8 h-8 mx-auto animate-spin" />
-                    <div className="text-sm font-semibold">Đang giải nén & đọc file Word...</div>
+                    <div className="text-sm font-semibold">
+                      {parsingType === 'pdf'
+                        ? 'Đang đọc file PDF (nhận diện gạch chân & câu hỏi)...'
+                        : 'Đang giải nén & đọc file Word...'}
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     <FileUp className="w-8 h-8 mx-auto text-sky-600" />
                     <div className="text-sm font-semibold text-slate-900">
-                      Kéo thả file Word (.docx) vào đây hoặc bấm để chọn file
+                      Kéo thả file Word (.docx) hoặc PDF (.pdf) vào đây hoặc bấm để chọn file
                     </div>
                     <div className="text-xs text-slate-500">
                       Khối lưu: <strong>{effectiveGrade}</strong> · Chế độ:{' '}
                       <strong>{configMode === 'bank' ? 'Ngân hàng ngẫu nhiên' : 'Đề cố định'}</strong> ·{' '}
                       {configDuration} phút
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      Với file PDF: hỗ trợ tốt nhất file xuất trực tiếp từ Word/Google Docs (có văn bản & nét gạch chân). File ảnh/scan nên dùng bản .docx gốc.
                     </div>
                   </div>
                 )}
@@ -1031,6 +1051,20 @@ export function AdminView({
                 <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{parseNote}</span>
+                </div>
+              )}
+
+              {parseWarnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-900 space-y-1">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>Lưu ý kiểm tra trước khi lưu:</span>
+                  </div>
+                  <ul className="list-disc pl-5 space-y-0.5 text-amber-800">
+                    {parseWarnings.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </section>

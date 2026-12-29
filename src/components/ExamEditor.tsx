@@ -189,7 +189,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
             type="text"
             value={exam.code}
             onChange={(e) => onChange({ ...exam, code: e.target.value, title: e.target.value })}
-            className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
           />
         </div>
         <div>
@@ -198,7 +198,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
             type="text"
             value={exam.grade}
             onChange={(e) => onChange({ ...exam, grade: e.target.value })}
-            className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
           />
         </div>
         <div>
@@ -210,7 +210,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
             onChange={(e) =>
               onChange({ ...exam, durationMinutes: Math.max(1, Number(e.target.value) || 45) })
             }
-            className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
           />
         </div>
       </div>
@@ -247,7 +247,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
           <button
             type="button"
             onClick={addP1}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-800"
           >
             <Plus className="w-3.5 h-3.5" />
             Thêm câu P1
@@ -270,7 +270,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <span className="text-sm font-bold text-indigo-700 tabular-nums">
+                      <span className="text-sm font-bold text-sky-600 tabular-nums">
                         Câu {q.number}.
                       </span>
                       {hasWarning && (
@@ -286,7 +286,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
                         rows={3}
                         value={q.content}
                         onChange={(e) => updateP1(q.id, { content: e.target.value })}
-                        className="w-full p-2.5 rounded-lg border border-slate-300 text-sm font-mono text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                        className="w-full p-2.5 rounded-lg border border-slate-300 text-sm font-mono text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-sky-600"
                       />
                     ) : (
                       <MathText content={q.content} className="text-sm text-slate-900" />
@@ -378,7 +378,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
           <button
             type="button"
             onClick={addP2}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-800"
           >
             <Plus className="w-3.5 h-3.5" />
             Thêm câu P2
@@ -399,7 +399,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <span className="text-sm font-bold text-indigo-700 tabular-nums">
+                      <span className="text-sm font-bold text-sky-600 tabular-nums">
                         Câu {q.number}.
                       </span>
                       {!anyTrue && (
@@ -511,7 +511,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
           <button
             type="button"
             onClick={addP3}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-800"
           >
             <Plus className="w-3.5 h-3.5" />
             Thêm câu P3
@@ -532,7 +532,7 @@ export function ExamEditor({ exam, onChange }: ExamEditorProps) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <span className="text-sm font-bold text-indigo-700 tabular-nums">
+                      <span className="text-sm font-bold text-sky-600 tabular-nums">
                         Câu {q.number}.
                       </span>
                       {hasWarning && (

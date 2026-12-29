@@ -92,7 +92,7 @@ export function ResultView({
             <button
               type="button"
               onClick={onGoHome}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-sky-600 rounded-lg hover:bg-sky-700 whitespace-nowrap shrink-0"
             >
               <Home className="w-3.5 h-3.5" />
               <span>Trang chủ</span>
@@ -102,30 +102,30 @@ export function ResultView({
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
-        {/* Academic Certificate Style Result Summary Card */}
-        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden math-card-shadow">
-          <div className="bg-blue-950 text-white px-6 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        {/* Bright Clean Result Summary Card */}
+        <section className="bg-white border border-sky-100 rounded-2xl overflow-hidden math-card-shadow">
+          <div className="bg-gradient-to-r from-sky-50 via-white to-teal-50/60 border-b border-sky-100 px-6 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="space-y-2">
-              <p className="text-xs sm:text-sm font-medium text-blue-200">
+              <p className="text-xs sm:text-sm font-semibold text-sky-700">
                 Phiếu kết quả bài thi {autoSubmitted ? '· Tự động thu bài khi hết giờ' : ''}
               </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
                 {student.fullName}
               </h1>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-blue-100/90">
-                <span>Lớp: <strong className="text-white">{student.className}</strong></span>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600">
+                <span>Lớp: <strong className="text-slate-900">{student.className}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Khối: <strong className="text-white">{student.grade}</strong></span>
+                <span>Khối: <strong className="text-slate-900">{student.grade}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Mã đề: <strong className="text-white">{student.examCode}</strong></span>
+                <span>Mã đề: <strong className="text-slate-900">{student.examCode}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Thời gian làm bài: <strong className="text-white tabular-nums">{formatDuration(elapsedSeconds)}</strong></span>
+                <span>Thời gian làm bài: <strong className="text-slate-900 tabular-nums">{formatDuration(elapsedSeconds)}</strong></span>
               </div>
             </div>
 
-            <div className="sm:text-right shrink-0 border-t border-blue-800/80 pt-4 sm:border-t-0 sm:pt-0">
-              <div className="text-xs font-medium text-blue-200">Tổng điểm (thang 10)</div>
-              <div className="font-mono text-5xl font-bold text-amber-300 tabular-nums leading-tight">
+            <div className="sm:text-right shrink-0 border-t border-sky-100 pt-4 sm:border-t-0 sm:pt-0">
+              <div className="text-xs font-medium text-slate-500">Tổng điểm (thang 10)</div>
+              <div className="font-mono text-5xl font-bold text-sky-700 tabular-nums leading-tight">
                 {formatScore(score.tongDiem)}
               </div>
             </div>
@@ -174,7 +174,7 @@ export function ResultView({
 
           {/* Sync Status Banner */}
           {syncStatus === 'saving' && (
-            <div className="flex items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
+            <div className="flex items-center gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               <span>Đang tự động lưu kết quả lên hệ thống giáo viên...</span>
             </div>

@@ -394,7 +394,7 @@ export function AdminView({
             onClick={() => setActiveTab('scores')}
             className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'scores'
-                ? 'border-indigo-700 text-indigo-700'
+                ? 'border-sky-600 text-sky-600'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -407,7 +407,7 @@ export function AdminView({
             onClick={() => setActiveTab('stats')}
             className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'stats'
-                ? 'border-indigo-700 text-indigo-700'
+                ? 'border-sky-600 text-sky-600'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -420,7 +420,7 @@ export function AdminView({
             onClick={() => setActiveTab('exams')}
             className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'exams'
-                ? 'border-indigo-700 text-indigo-700'
+                ? 'border-sky-600 text-sky-600'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -482,7 +482,7 @@ export function AdminView({
               </div>
               <div className="bg-white border border-slate-200 rounded-xl p-5">
                 <div className="text-xs font-medium text-slate-500">Điểm trung bình</div>
-                <div className="font-mono text-3xl font-bold text-indigo-700 tabular-nums mt-1">
+                <div className="font-mono text-3xl font-bold text-sky-600 tabular-nums mt-1">
                   {formatScore(summaryStats.avg)}
                 </div>
               </div>
@@ -503,14 +503,14 @@ export function AdminView({
                   value={searchName}
                   onChange={(e) => setSearchName(e.target.value)}
                   placeholder="Tìm theo tên học sinh..."
-                  className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600"
                 />
               </div>
 
               <select
                 value={filterGrade}
                 onChange={(e) => setFilterGrade(e.target.value)}
-                className="h-10 px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                className="h-10 px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-600"
               >
                 <option value="ALL">Tất cả khối</option>
                 {resultGrades.map((g) => (
@@ -521,7 +521,7 @@ export function AdminView({
               <select
                 value={filterClass}
                 onChange={(e) => setFilterClass(e.target.value)}
-                className="h-10 px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                className="h-10 px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-600"
               >
                 <option value="ALL">Tất cả lớp</option>
                 {resultClasses.map((c) => (
@@ -532,7 +532,7 @@ export function AdminView({
               <select
                 value={filterCode}
                 onChange={(e) => setFilterCode(e.target.value)}
-                className="h-10 px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                className="h-10 px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-600"
               >
                 <option value="ALL">Tất cả mã đề</option>
                 {resultCodes.map((c) => (
@@ -591,14 +591,14 @@ export function AdminView({
                           <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">
                             {formatScore(row.diemPhan3)}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-indigo-700">
+                          <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-sky-600">
                             {formatScore(row.tongDiem)}
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => setDetailModalRecord(row)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:border-indigo-400 hover:text-indigo-700 text-xs font-medium text-slate-700"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:border-sky-400 hover:text-sky-600 text-xs font-medium text-slate-700"
                             >
                               <span>Xem câu sai ({row.danhSachCauSai.length})</span>
                             </button>
@@ -786,8 +786,8 @@ export function AdminView({
                           }}
                           className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border transition-colors ${
                             !customGrade.trim() && configGrade === g
-                              ? 'bg-indigo-700 text-white border-indigo-700'
-                              : 'bg-white text-slate-700 border-slate-300 hover:border-indigo-400'
+                              ? 'bg-sky-600 text-white border-sky-600'
+                              : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400'
                           }`}
                         >
                           {g}
@@ -799,7 +799,7 @@ export function AdminView({
                       value={customGrade}
                       onChange={(e) => setCustomGrade(e.target.value)}
                       placeholder="Hoặc tự gõ tên khối / môn mới (vd: Ôn thi THPT)"
-                      className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600"
                     />
                   </div>
 
@@ -813,7 +813,7 @@ export function AdminView({
                         onClick={() => setConfigMode('fixed')}
                         className={`px-3 py-2.5 text-sm font-medium rounded-lg border transition-colors ${
                           configMode === 'fixed'
-                            ? 'bg-indigo-50 border-indigo-600 text-indigo-900'
+                            ? 'bg-sky-50 border-sky-600 text-sky-800'
                             : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
@@ -824,7 +824,7 @@ export function AdminView({
                         onClick={() => setConfigMode('bank')}
                         className={`px-3 py-2.5 text-sm font-medium rounded-lg border transition-colors ${
                           configMode === 'bank'
-                            ? 'bg-indigo-50 border-indigo-600 text-indigo-900'
+                            ? 'bg-sky-50 border-sky-600 text-sky-800'
                             : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
@@ -883,7 +883,7 @@ export function AdminView({
                       min={1}
                       value={configDuration}
                       onChange={(e) => setConfigDuration(Math.max(1, Number(e.target.value) || 45))}
-                      className="w-40 h-10 px-3 rounded-lg border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      className="w-40 h-10 px-3 rounded-lg border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-sky-600"
                     />
                   </div>
                 </div>
@@ -913,7 +913,7 @@ export function AdminView({
                             }
                             className={`w-full text-left px-3.5 py-2.5 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-1 transition-colors ${
                               isMatch
-                                ? 'bg-indigo-50 border-indigo-600 text-indigo-950'
+                                ? 'bg-sky-50 border-sky-600 text-sky-950'
                                 : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
                             }`}
                           >
@@ -985,8 +985,8 @@ export function AdminView({
                 onClick={() => fileInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
                   isDragging
-                    ? 'border-indigo-600 bg-indigo-50'
-                    : 'border-slate-300 bg-slate-50 hover:border-indigo-400 hover:bg-indigo-50/40'
+                    ? 'border-sky-600 bg-sky-50'
+                    : 'border-slate-300 bg-slate-50 hover:border-sky-400 hover:bg-sky-50/40'
                 }`}
               >
                 <input
@@ -1001,13 +1001,13 @@ export function AdminView({
                   }}
                 />
                 {parsing ? (
-                  <div className="space-y-2 text-indigo-700">
+                  <div className="space-y-2 text-sky-600">
                     <Loader2 className="w-8 h-8 mx-auto animate-spin" />
                     <div className="text-sm font-semibold">Đang giải nén & đọc file Word...</div>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <FileUp className="w-8 h-8 mx-auto text-indigo-600" />
+                    <FileUp className="w-8 h-8 mx-auto text-sky-600" />
                     <div className="text-sm font-semibold text-slate-900">
                       Kéo thả file Word (.docx) vào đây hoặc bấm để chọn file
                     </div>
@@ -1060,7 +1060,7 @@ export function AdminView({
                       type="button"
                       disabled={savingExams}
                       onClick={handleSaveParsedExams}
-                      className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-indigo-700 hover:bg-indigo-800 disabled:bg-indigo-400 text-sm font-semibold text-white whitespace-nowrap"
+                      className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-sm font-semibold text-white whitespace-nowrap"
                     >
                       {savingExams ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -1086,7 +1086,7 @@ export function AdminView({
                         onClick={() => setActivePreviewIdx(i)}
                         className={`px-3.5 py-2 text-sm font-medium rounded-md transition-colors ${
                           i === activePreviewIdx
-                            ? 'bg-white text-indigo-700 shadow-xs'
+                            ? 'bg-white text-sky-600 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
@@ -1143,7 +1143,7 @@ export function AdminView({
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-semibold text-sm text-slate-900">{exam.code}</span>
                           <span className="text-xs text-slate-500">· {exam.grade}</span>
-                          <span className="text-xs text-indigo-700">
+                          <span className="text-xs text-sky-600">
                             · {exam.mode === 'bank' ? 'Ngân hàng ngẫu nhiên' : 'Đề cố định'}
                           </span>
                           {exam.isSample && (
@@ -1159,7 +1159,7 @@ export function AdminView({
                         <button
                           type="button"
                           onClick={() => setEditingSavedExam(structuredClone(exam))}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:border-indigo-400 hover:text-indigo-700"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:border-sky-400 hover:text-sky-600"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Chỉnh sửa</span>
@@ -1202,7 +1202,7 @@ export function AdminView({
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
                   {detailModalRecord.lop} · {detailModalRecord.khoi} · {detailModalRecord.maDe} · Tổng điểm:{' '}
-                  <strong className="text-indigo-700">{formatScore(detailModalRecord.tongDiem)}</strong>
+                  <strong className="text-sky-600">{formatScore(detailModalRecord.tongDiem)}</strong>
                 </p>
               </div>
               <button
@@ -1285,7 +1285,7 @@ export function AdminView({
                 type="button"
                 disabled={savingEdited}
                 onClick={handleSaveEditedExam}
-                className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-indigo-700 hover:bg-indigo-800 disabled:bg-indigo-400 text-sm font-semibold text-white"
+                className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-sm font-semibold text-white"
               >
                 {savingEdited ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

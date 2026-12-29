@@ -12,16 +12,20 @@ export function MathBrandMark({ size = 36 }: { size?: number }) {
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect width="40" height="40" rx="10" fill="#1E3A8A" />
-      <path d="M10 29H30" stroke="#93C5FD" strokeWidth="1.25" strokeOpacity="0.6" />
-      <path d="M13 10V30" stroke="#93C5FD" strokeWidth="1.25" strokeOpacity="0.6" />
-      {/* Subtle shaded integral area */}
+      <defs>
+        <linearGradient id="tbctGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0284C7" />
+          <stop offset="100%" stopColor="#2563EB" />
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="11" fill="url(#tbctGrad)" />
+      <path d="M10 29H30" stroke="#E0F2FE" strokeWidth="1.25" strokeOpacity="0.65" />
+      <path d="M13 10V30" stroke="#E0F2FE" strokeWidth="1.25" strokeOpacity="0.65" />
       <path
         d="M13 29L13 22C16.5 16 20 14 23 19C25 22.2 27.5 18 29 13L29 29H13Z"
-        fill="#60A5FA"
-        fillOpacity="0.28"
+        fill="#FFFFFF"
+        fillOpacity="0.22"
       />
-      {/* Integral curve */}
       <path
         d="M10.5 25C14 19 18 13.5 22.5 18.5C25.2 21.5 27.5 18 29.5 12"
         stroke="#FFFFFF"
@@ -29,8 +33,7 @@ export function MathBrandMark({ size = 36 }: { size?: number }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {/* Golden extremum point */}
-      <circle cx="18.2" cy="16.2" r="2.3" fill="#FBBF24" />
+      <circle cx="18.2" cy="16.2" r="2.3" fill="#FDE047" />
     </svg>
   );
 }
@@ -47,7 +50,7 @@ export function TeacherContact({ compact = false }: ContactCardProps) {
           Liên hệ: <strong className="text-slate-900">{CONTACT_LABEL}</strong> · SĐT/Zalo:{' '}
           <a
             href={`tel:${CONTACT_PHONE}`}
-            className="font-mono font-semibold text-blue-800 hover:text-blue-950 underline decoration-blue-200 underline-offset-2 tabular-nums"
+            className="font-mono font-semibold text-sky-700 hover:text-sky-900 underline decoration-sky-200 underline-offset-2 tabular-nums"
           >
             {CONTACT_PHONE}
           </a>
@@ -56,7 +59,7 @@ export function TeacherContact({ compact = false }: ContactCardProps) {
           href={CONTACT_ZALO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 font-medium text-blue-700 hover:text-blue-900 whitespace-nowrap"
+          className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:text-teal-900 whitespace-nowrap"
         >
           <MessageCircle className="w-3.5 h-3.5" />
           <span>Nhắn Zalo</span>
@@ -66,28 +69,28 @@ export function TeacherContact({ compact = false }: ContactCardProps) {
   }
 
   return (
-    <div className="bg-white border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="space-y-0.5">
-        <div className="text-xs font-medium text-blue-800">Hỗ trợ học sinh & phụ huynh</div>
+        <div className="text-xs font-medium text-sky-800">Hỗ trợ học sinh & phụ huynh</div>
         <div className="text-sm text-slate-800">
           Liên hệ: <strong className="text-slate-950">{CONTACT_LABEL}</strong> · SĐT/Zalo:{' '}
-          <span className="font-mono font-semibold text-blue-900 tabular-nums">{CONTACT_PHONE}</span>
+          <span className="font-mono font-semibold text-sky-800 tabular-nums">{CONTACT_PHONE}</span>
         </div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
         <a
           href={`tel:${CONTACT_PHONE}`}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 whitespace-nowrap transition-colors"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-sky-200 bg-white hover:bg-sky-50 text-xs font-semibold text-slate-800 whitespace-nowrap transition-colors"
         >
-          <Phone className="w-3.5 h-3.5 text-blue-700" />
+          <Phone className="w-3.5 h-3.5 text-sky-600" />
           <span>Gọi điện</span>
         </a>
         <a
           href={CONTACT_ZALO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-xs font-semibold text-white whitespace-nowrap transition-colors"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white whitespace-nowrap transition-colors"
         >
           <MessageCircle className="w-3.5 h-3.5" />
           <span>Zalo</span>

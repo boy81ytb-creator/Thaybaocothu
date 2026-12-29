@@ -43,7 +43,7 @@ export function AdminLoginModal({ onClose, onSuccess }: AdminLoginModalProps) {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
               <Lock className="w-5 h-5" />
             </div>
             <div>
@@ -75,7 +75,7 @@ export function AdminLoginModal({ onClose, onSuccess }: AdminLoginModalProps) {
               onChange={(e) => setPassword(e.target.value)}
               autoFocus
               placeholder="Nhập mật khẩu..."
-              className="w-full h-11 pl-3.5 pr-10 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+              className="w-full h-11 pl-3.5 pr-10 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600 focus:border-sky-600"
             />
             <button
               type="button"
@@ -106,7 +106,7 @@ export function AdminLoginModal({ onClose, onSuccess }: AdminLoginModalProps) {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-indigo-700 hover:bg-indigo-800 disabled:bg-indigo-400 text-sm font-semibold text-white"
+            className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-sm font-semibold text-white"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{loading ? 'Đang kiểm tra...' : 'Đăng nhập'}</span>

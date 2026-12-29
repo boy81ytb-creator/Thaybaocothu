@@ -129,7 +129,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
         </div>
         <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
           <div
-            className="h-full bg-indigo-600 transition-all duration-200"
+            className="h-full bg-sky-600 transition-all duration-200"
             style={{
               width: `${progress.total > 0 ? Math.round((progress.answered / progress.total) * 100) : 0}%`,
             }}
@@ -152,8 +152,8 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                   onClick={() => jumpToQuestion(`q_p1_${q.id}`)}
                   className={`h-9 rounded-md text-xs font-semibold tabular-nums border transition-colors ${
                     chosen
-                      ? 'bg-indigo-700 text-white border-indigo-700'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
+                      ? 'bg-sky-600 text-white border-sky-600'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-sky-400'
                   }`}
                 >
                   {q.number}
@@ -182,10 +182,10 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                   onClick={() => jumpToQuestion(`q_p2_${q.id}`)}
                   className={`h-9 rounded-md text-xs font-semibold tabular-nums border transition-colors ${
                     allDone
-                      ? 'bg-indigo-700 text-white border-indigo-700'
+                      ? 'bg-sky-600 text-white border-sky-600'
                       : partial
                         ? 'bg-amber-50 text-amber-900 border-amber-300'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-sky-400'
                   }`}
                 >
                   {q.number} ({doneCount}/{q.statements.length})
@@ -211,8 +211,8 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                   onClick={() => jumpToQuestion(`q_p3_${q.id}`)}
                   className={`h-9 rounded-md text-xs font-semibold tabular-nums border transition-colors ${
                     filled
-                      ? 'bg-indigo-700 text-white border-indigo-700'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'
+                      ? 'bg-sky-600 text-white border-sky-600'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-sky-400'
                   }`}
                 >
                   {q.number}
@@ -225,7 +225,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
 
       <div className="pt-3 border-t border-slate-200 flex items-center gap-4 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-indigo-700" />
+          <span className="w-3 h-3 rounded bg-sky-600" />
           Đã làm
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -278,7 +278,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
             <button
               type="button"
               onClick={handleClickSubmit}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-4 h-9 sm:h-10 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 h-9 sm:h-10 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Nộp bài</span>
@@ -312,7 +312,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                       className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4 scroll-mt-24"
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className="text-sm font-bold text-indigo-700 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
+                        <span className="text-sm font-bold text-sky-600 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
                         <MathText
@@ -331,14 +331,14 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                               onClick={() => handleSelectPart1(q.id, opt.key)}
                               className={`w-full min-h-[46px] text-left px-3.5 py-2.5 rounded-lg border flex items-start gap-2.5 transition-colors ${
                                 isActive
-                                  ? 'bg-indigo-50 border-indigo-600 text-indigo-950'
+                                  ? 'bg-sky-50 border-sky-600 text-sky-950'
                                   : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-800'
                               }`}
                             >
                               <span
                                 className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 border ${
                                   isActive
-                                    ? 'bg-indigo-700 text-white border-indigo-700'
+                                    ? 'bg-sky-600 text-white border-sky-600'
                                     : 'bg-slate-50 text-slate-700 border-slate-300'
                                 }`}
                               >
@@ -382,7 +382,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                       className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4 scroll-mt-24"
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className="text-sm font-bold text-indigo-700 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
+                        <span className="text-sm font-bold text-sky-600 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
                         <MathText
@@ -469,7 +469,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                       className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4 scroll-mt-24"
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className="text-sm font-bold text-indigo-700 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
+                        <span className="text-sm font-bold text-sky-600 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
                         <MathText
@@ -491,7 +491,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                           value={val}
                           onChange={(e) => handleChangePart3(q.id, e.target.value)}
                           placeholder="Nhập đáp số (vd: 1,4 hoặc 1.4)"
-                          className="w-full sm:w-64 h-11 px-3.5 rounded-lg border border-slate-300 bg-white font-mono text-sm text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                          className="w-full sm:w-64 h-11 px-3.5 rounded-lg border border-slate-300 bg-white font-mono text-sm text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600 focus:border-sky-600"
                         />
                       </div>
                     </article>
@@ -506,7 +506,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
             <button
               type="button"
               onClick={handleClickSubmit}
-              className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-sm sm:text-base font-semibold transition-colors shadow-sm"
+              className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm sm:text-base font-semibold transition-colors shadow-sm"
             >
               <Send className="w-4 h-4" />
               <span>Nộp bài & xem kết quả</span>
@@ -595,7 +595,7 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                   setShowConfirmModal(false);
                   doSubmit(false);
                 }}
-                className="px-4 h-10 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-sm font-semibold text-white"
+                className="px-4 h-10 rounded-lg bg-sky-600 hover:bg-sky-700 text-sm font-semibold text-white"
               >
                 Vẫn nộp bài
               </button>

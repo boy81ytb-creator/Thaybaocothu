@@ -183,43 +183,247 @@ export async function fetchExamsFromSheet(): Promise<{
   }
 }
 
+function normalizeKey(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function getField(raw: Record<string, unknown>, candidates: string[]): unknown {
+  // Fast exact lookup first
+  for (const key of candidates) {
+    if (key in raw && raw[key] !== undefined && raw[key] !== null && raw[key] !== '') {
+      return raw[key];
+    }
+  }
+  // Fallback: normalized case-insensitive & accent-insensitive lookup
+  const normCandidates = candidates.map(normalizeKey);
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === undefined || v === null || v === '') continue;
+    const nk = normalizeKey(k);
+    if (normCandidates.includes(nk)) {
+      return v;
+    }
+  }
+  return undefined;
+}
+
+function parsePlainWrongAnswerLines(text: string): WrongAnswerItem[] {
+  const lines = text
+    .split(/\r?\n|;\s*(?=(?:Phần|P\d|Câu)\b)/i)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const items: WrongAnswerItem[] = [];
+  for (const line of lines) {
+    // Pattern: "Phần I - Câu 2 (Chọn: A | Đúng: B)" or "P1 · Câu 3: HS=A, ĐA=B"
+    const m = line.match(
+      /^(.*?)\s*(?:[-–·|:]\s*)?(Câu\s*\d+[^:(]*?)(?:\s*\((.*?)\)|\s*[:|]\s*(.*))?$/i
+    );
+    if (m) {
+      const phan = m[1].trim() || 'Câu sai';
+      const cauSo = m[2].trim();
+      const tail = (m[3] || m[4] || '').trim();
+      const chosenMatch = tail.match(/(?:HS|Học\s*sinh|Chọn|Em\s*chọn)\s*[:=]\s*([^|,;)]+)/i);
+      const rightMatch = tail.match(/(?:ĐA|Đúng|Đáp\s*án(?:\s*đúng)?)\s*[:=]\s*([^|,;)]+)/i);
+      items.push({
+        phan,
+        cauSo,
+        noiDungCauHoi: tail && !chosenMatch && !rightMatch ? tail : '',
+        dapAnHocSinh: chosenMatch ? chosenMatch[1].trim() : 'Bỏ trống',
+        dapAnDung: rightMatch ? rightMatch[1].trim() : '',
+      });
+    } else if (line.length >= 2) {
+      items.push({
+        phan: 'Chi tiết',
+        cauSo: '',
+        noiDungCauHoi: line,
+        dapAnHocSinh: '',
+        dapAnDung: '',
+      });
+    }
+  }
+  return items;
+}
+
 function normalizeWrongList(raw: unknown): WrongAnswerItem[] {
-  const arr = parseMaybeJson<unknown[]>(raw, []);
-  if (!Array.isArray(arr)) return [];
-  return arr
+  if (raw === undefined || raw === null || raw === '') return [];
+
+  let parsed: unknown = raw;
+  // Handle single or double-stringified JSON stored in Google Sheet cells
+  for (let depth = 0; depth < 2; depth += 1) {
+    if (typeof parsed !== 'string') break;
+    const trimmed = parsed.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        // Recover complete JSON objects if Google Sheet truncated the cell at 50k chars
+        const recovered: Record<string, unknown>[] = [];
+        const objRegex = /\{[^{}]*"(?:phan|part|cauSo|questionNumber)"[^{}]*\}/g;
+        let m: RegExpExecArray | null;
+        while ((m = objRegex.exec(trimmed)) !== null) {
+          try {
+            recovered.push(JSON.parse(m[0]) as Record<string, unknown>);
+          } catch {
+            // Skip malformed object
+          }
+        }
+        if (recovered.length > 0) {
+          parsed = recovered;
+          break;
+        }
+        return parsePlainWrongAnswerLines(trimmed);
+      }
+    } else {
+      return parsePlainWrongAnswerLines(trimmed);
+    }
+  }
+
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    parsed = [parsed];
+  }
+  if (!Array.isArray(parsed)) return [];
+
+  return parsed
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item) => ({
-      phan: String(item.phan ?? item.part ?? ''),
-      cauSo: String(item.cauSo ?? item.questionNumber ?? ''),
-      noiDungCauHoi: String(item.noiDungCauHoi ?? item.content ?? ''),
-      dapAnHocSinh: String(item.dapAnHocSinh ?? item.studentAnswer ?? 'Bỏ trống'),
-      dapAnDung: String(item.dapAnDung ?? item.correctAnswer ?? ''),
+      phan: String(getField(item, ['phan', 'part', 'Phần', 'section']) ?? ''),
+      cauSo: String(getField(item, ['cauSo', 'questionNumber', 'cau', 'Câu số', 'Câu']) ?? ''),
+      noiDungCauHoi: String(
+        getField(item, ['noiDungCauHoi', 'noiDung', 'content', 'question', 'Nội dung']) ?? ''
+      ),
+      dapAnHocSinh: String(
+        getField(item, ['dapAnHocSinh', 'studentAnswer', 'chon', 'HS chọn', 'Học sinh chọn']) ??
+          'Bỏ trống'
+      ),
+      dapAnDung: String(
+        getField(item, ['dapAnDung', 'correctAnswer', 'dapAn', 'Đáp án đúng', 'Đáp án']) ?? ''
+      ),
     }));
 }
 
+function parseScoreNum(val: unknown): number {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (val === undefined || val === null || val === '') return 0;
+  const num = Number(String(val).replace(',', '.').trim());
+  return Number.isFinite(num) ? num : 0;
+}
+
+function convert2DArrayRows(rows: unknown[][]): Record<string, unknown>[] {
+  if (rows.length < 2) return [];
+  const headerRow = rows[0].map((cell, i) => String(cell ?? `col_${i}`).trim());
+  const out: Record<string, unknown>[] = [];
+  for (let r = 1; r < rows.length; r += 1) {
+    const row = rows[r];
+    if (!Array.isArray(row)) continue;
+    const nonEmpty = row.some((c) => c !== undefined && c !== null && String(c).trim() !== '');
+    if (!nonEmpty) continue;
+    const obj: Record<string, unknown> = {};
+    for (let c = 0; c < headerRow.length; c += 1) {
+      if (headerRow[c]) obj[headerRow[c]] = row[c];
+    }
+    out.push(obj);
+  }
+  return out;
+}
+
 function normalizeSubmissionRow(raw: Record<string, unknown>, idx: number): SubmissionRecord {
-  const diemP1 = Number(String(raw.diemPhan1 ?? raw['Điểm P1'] ?? raw.p1 ?? 0).replace(',', '.')) || 0;
-  const diemP2 = Number(String(raw.diemPhan2 ?? raw['Điểm P2'] ?? raw.p2 ?? 0).replace(',', '.')) || 0;
-  const diemP3 = Number(String(raw.diemPhan3 ?? raw['Điểm P3'] ?? raw.p3 ?? 0).replace(',', '.')) || 0;
-  const tongDiem =
-    Number(String(raw.tongDiem ?? raw['Tổng điểm'] ?? raw.score ?? diemP1 + diemP2 + diemP3).replace(',', '.')) ||
-    0;
+  const diemP1 = parseScoreNum(
+    getField(raw, ['diemPhan1', 'Điểm P1', 'Điểm phần 1', 'Điểm phần I', 'p1', 'diemP1', 'phan1'])
+  );
+  const diemP2 = parseScoreNum(
+    getField(raw, ['diemPhan2', 'Điểm P2', 'Điểm phần 2', 'Điểm phần II', 'p2', 'diemP2', 'phan2'])
+  );
+  const diemP3 = parseScoreNum(
+    getField(raw, ['diemPhan3', 'Điểm P3', 'Điểm phần 3', 'Điểm phần III', 'p3', 'diemP3', 'phan3'])
+  );
+  const rawTotal = getField(raw, ['tongDiem', 'Tổng điểm', 'Tong diem', 'score', 'total', 'diem']);
+  const tongDiem = rawTotal !== undefined ? parseScoreNum(rawTotal) : diemP1 + diemP2 + diemP3;
+
+  const wrongRaw = getField(raw, [
+    'danhSachCauSai',
+    'Chi tiết câu sai',
+    'Danh sách câu sai',
+    'Câu sai',
+    'cauSai',
+    'chiTietCauSai',
+    'chiTietSai',
+    'wrongAnswers',
+    'wrongList',
+    'errors',
+  ]);
 
   return {
-    id: String(raw.id ?? `sub_${idx}_${Date.now()}`),
-    submittedAt: String(raw.submittedAt ?? raw.timestamp ?? raw['Thời gian nộp'] ?? raw.thoiGianNop ?? ''),
-    khoi: String(raw.khoi ?? raw['Khối'] ?? raw.grade ?? ''),
-    maDe: String(raw.maDe ?? raw['Mã đề'] ?? raw.examCode ?? ''),
-    hoTen: String(raw.hoTen ?? raw['Họ tên'] ?? raw['Họ và tên'] ?? raw.fullName ?? ''),
-    lop: String(raw.lop ?? raw['Lớp'] ?? raw.className ?? ''),
-    thoiGianLamBai: String(raw.thoiGianLamBai ?? raw['Thời gian làm bài'] ?? raw.duration ?? ''),
+    id: String(getField(raw, ['id', 'rowId', 'submissionId']) ?? `sub_${idx}_${Date.now()}`),
+    submittedAt: String(
+      getField(raw, [
+        'submittedAt',
+        'timestamp',
+        'Thời gian nộp',
+        'thoiGianNop',
+        'Ngày nộp',
+        'Timestamp',
+        'date',
+      ]) ?? ''
+    ),
+    khoi: String(getField(raw, ['khoi', 'Khối', 'Khối lớp', 'grade', 'mon']) ?? ''),
+    maDe: String(getField(raw, ['maDe', 'Mã đề', 'examCode', 'tenDe', 'deThi']) ?? ''),
+    hoTen: String(
+      getField(raw, ['hoTen', 'Họ tên', 'Họ và tên', 'Tên học sinh', 'fullName', 'name']) ?? ''
+    ),
+    lop: String(getField(raw, ['lop', 'Lớp', 'Lớp học', 'className', 'class']) ?? ''),
+    thoiGianLamBai: String(
+      getField(raw, ['thoiGianLamBai', 'Thời gian làm bài', 'Thời gian', 'duration']) ?? ''
+    ),
     diemPhan1: diemP1,
     diemPhan2: diemP2,
     diemPhan3: diemP3,
     tongDiem,
-    danhSachCauSai: normalizeWrongList(raw.danhSachCauSai ?? raw['Chi tiết câu sai'] ?? raw.wrongAnswers),
+    danhSachCauSai: normalizeWrongList(wrongRaw),
     syncStatus: 'synced',
   };
+}
+
+function extractRawSubmissionRows(obj: Record<string, unknown>): unknown[] | null {
+  const candidates = [
+    obj.results,
+    obj.data,
+    obj.rows,
+    obj.records,
+    obj.submissions,
+    obj.scores,
+    obj.items,
+    obj.list,
+    obj.bangDiem,
+    obj.ketQua,
+    obj.baiLam,
+  ];
+  for (const c of candidates) {
+    if (Array.isArray(c)) return c;
+  }
+  // Check nested object (e.g. { data: { results: [...] } })
+  if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+    return extractRawSubmissionRows(obj.data as Record<string, unknown>);
+  }
+  return null;
+}
+
+function normalizeRowsList(rawRows: unknown[]): SubmissionRecord[] {
+  if (rawRows.length === 0) return [];
+  // Detect 2D array from sheet.getDataRange().getValues()
+  if (Array.isArray(rawRows[0])) {
+    const objectRows = convert2DArrayRows(rawRows as unknown[][]);
+    return objectRows.map((r, i) => normalizeSubmissionRow(r, i));
+  }
+  return rawRows
+    .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+    .map((r, i) => normalizeSubmissionRow(r, i));
 }
 
 function isGasErrorResponse(obj: Record<string, unknown>): boolean {
@@ -277,12 +481,7 @@ export async function verifyAndFetchAdminData(pass: string): Promise<{
         };
       }
 
-      const rawRows =
-        (Array.isArray(obj.results) && obj.results) ||
-        (Array.isArray(obj.data) && obj.data) ||
-        (Array.isArray(obj.rows) && obj.rows) ||
-        (Array.isArray(obj.records) && obj.records) ||
-        null;
+      const rawRows = extractRawSubmissionRows(obj);
 
       const hasExplicitSuccess =
         obj.ok === true ||
@@ -298,17 +497,12 @@ export async function verifyAndFetchAdminData(pass: string): Promise<{
         };
       }
 
-      const results = (rawRows || [])
-        .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
-        .map((r, i) => normalizeSubmissionRow(r, i));
-
+      const results = rawRows ? normalizeRowsList(rawRows) : [];
       return { ok: true, results };
     }
 
     if (Array.isArray(json)) {
-      const results = json
-        .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
-        .map((r, i) => normalizeSubmissionRow(r, i));
+      const results = normalizeRowsList(json);
       return { ok: true, results };
     }
 
@@ -365,6 +559,36 @@ export function removePendingSubmission(id: string): void {
   savePendingSubmissions(remaining);
 }
 
+function sanitizeWrongListForSheet(list: WrongAnswerItem[]): WrongAnswerItem[] {
+  // Google Sheets enforces a 50,000-character limit per cell.
+  // Strip base64 images from question stems so submission rows never fail or truncate JSON!
+  const cleaned = list.map((item) => {
+    let text = (item.noiDungCauHoi || '').replace(
+      /<img\b[^>]*src=["']data:image\/[^"']*["'][^>]*>/gi,
+      '[Hình minh họa]'
+    );
+    if (text.length > 420) {
+      text = `${text.slice(0, 420)}...`;
+    }
+    return {
+      phan: item.phan,
+      cauSo: item.cauSo,
+      noiDungCauHoi: text,
+      dapAnHocSinh: item.dapAnHocSinh,
+      dapAnDung: item.dapAnDung,
+    };
+  });
+
+  // Safety cap if a very large exam has dozens of missed items
+  if (JSON.stringify(cleaned).length > 42000) {
+    return cleaned.map((item) => ({
+      ...item,
+      noiDungCauHoi: item.noiDungCauHoi.slice(0, 120),
+    }));
+  }
+  return cleaned;
+}
+
 export async function submitExamResultToSheet(
   record: SubmissionRecord
 ): Promise<{ ok: boolean; message?: string }> {
@@ -378,7 +602,7 @@ export async function submitExamResultToSheet(
     diemPhan2: record.diemPhan2,
     diemPhan3: record.diemPhan3,
     tongDiem: record.tongDiem,
-    danhSachCauSai: record.danhSachCauSai,
+    danhSachCauSai: sanitizeWrongListForSheet(record.danhSachCauSai),
   };
 
   try {
@@ -520,6 +744,164 @@ export async function deleteExamFromSheet(
     return {
       ok: false,
       message: err instanceof Error ? err.message : 'Lỗi kết nối khi xóa đề.',
+    };
+  }
+}
+
+export async function deleteAllExamsFromSheet(
+  pass: string,
+  exams: Exam[]
+): Promise<{ ok: boolean; deletedCount: number; message?: string }> {
+  const trimmed = pass.trim();
+  const sampleExams = exams.filter((e) => e.isSample);
+  const remoteExams = exams.filter((e) => !e.isSample);
+
+  // Hide all sample exams locally
+  for (const s of sampleExams) {
+    hideSampleExam(s.id);
+  }
+
+  if (remoteExams.length === 0) {
+    saveCachedExams([]);
+    return { ok: true, deletedCount: sampleExams.length };
+  }
+
+  // First try bulk delete action (if supported by Apps Script)
+  try {
+    const res = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({
+        action: 'delete_all_exams',
+        pass: trimmed,
+      }),
+      redirect: 'follow',
+    });
+
+    if (res.ok) {
+      const text = await res.text();
+      let bulkOk = false;
+      let unauthorized = false;
+      try {
+        const json = JSON.parse(text) as Record<string, unknown>;
+        if (
+          typeof json.status === 'string' &&
+          json.status.trim().toLowerCase() === 'unauthorized'
+        ) {
+          unauthorized = true;
+        } else if (!isGasErrorResponse(json)) {
+          bulkOk = true;
+        }
+      } catch {
+        if (!/error|lỗi|unauthorized|sai mật khẩu|unknown/i.test(text)) {
+          bulkOk = true;
+        }
+      }
+
+      if (unauthorized) {
+        return { ok: false, deletedCount: 0, message: 'Sai mật khẩu quản trị.' };
+      }
+
+      if (bulkOk) {
+        // Verify Google Sheet actually cleared exams; if some remain, fall back to individual delete
+        const check = await fetchExamsFromSheet();
+        if (!check.error && check.remoteCount === 0) {
+          saveCachedExams([]);
+          return { ok: true, deletedCount: remoteExams.length + sampleExams.length };
+        }
+      }
+    }
+  } catch {
+    // Fall back to individual delete_exam calls below
+  }
+
+  // Reliable fallback: delete every remote exam individually using existing delete_exam endpoint
+  let deleted = 0;
+  const errors: string[] = [];
+  for (const exam of remoteExams) {
+    const res = await deleteExamFromSheet(trimmed, exam);
+    if (res.ok) {
+      deleted += 1;
+    } else {
+      errors.push(`${exam.code}: ${res.message || 'Lỗi xóa'}`);
+    }
+  }
+
+  if (errors.length === 0) {
+    saveCachedExams([]);
+    return { ok: true, deletedCount: deleted + sampleExams.length };
+  }
+
+  return {
+    ok: false,
+    deletedCount: deleted,
+    message: `Đã xóa ${deleted}/${remoteExams.length} đề. Lỗi: ${errors.join('; ')}`,
+  };
+}
+
+export function clearLocalSubmissionBackups(): void {
+  try {
+    localStorage.removeItem(LOCAL_SUBMISSIONS_KEY);
+    localStorage.removeItem(PENDING_SUBMISSIONS_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export async function clearAllSubmissionsFromSheet(
+  pass: string
+): Promise<{ ok: boolean; message?: string }> {
+  try {
+    const res = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({
+        action: 'clear_results',
+        pass: pass.trim(),
+      }),
+      redirect: 'follow',
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    try {
+      const json = JSON.parse(text) as Record<string, unknown>;
+      if (isGasErrorResponse(json)) {
+        return {
+          ok: false,
+          message: String(
+            json.message ??
+              json.error ??
+              'Google Apps Script chưa hỗ trợ lệnh xóa toàn bộ bảng điểm (action: "clear_results").'
+          ),
+        };
+      }
+    } catch {
+      if (/error|lỗi|unauthorized|sai mật khẩu|unknown/i.test(text)) {
+        return { ok: false, message: text.slice(0, 160) };
+      }
+    }
+
+    // Verify if the sheet actually cleared rows (in case older GAS returned generic success)
+    const verify = await verifyAndFetchAdminData(pass);
+    if (verify.ok && verify.results.length > 0) {
+      return {
+        ok: false,
+        message:
+          'Google Apps Script hiện tại chưa cập nhật lệnh "clear_results" để xóa dòng trên Google Sheet. Thầy/Cô vui lòng cập nhật lại mã Apps Script hoặc xóa trực tiếp trên Google Sheet.',
+      };
+    }
+
+    clearLocalSubmissionBackups();
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Lỗi kết nối khi xóa bảng điểm.',
     };
   }
 }

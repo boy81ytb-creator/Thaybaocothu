@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -26,6 +26,8 @@ import {
   SCORING_PRESETS,
 } from '../config/sheetConfig';
 import {
+  clearAllSubmissionsFromSheet,
+  deleteAllExamsFromSheet,
   deleteExamFromSheet,
   saveExamToSheet,
   verifyAndFetchAdminData,
@@ -106,13 +108,44 @@ export function AdminView({
   const [savingExams, setSavingExams] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Edit existing saved exam modal & delete confirmation modal
+  // Edit existing saved exam modal & delete confirmation modals
   const [editingSavedExam, setEditingSavedExam] = useState<Exam | null>(null);
   const [confirmDeleteExam, setConfirmDeleteExam] = useState<Exam | null>(null);
+  const [confirmDeleteAllExams, setConfirmDeleteAllExams] = useState(false);
+  const [deletingAllExams, setDeletingAllExams] = useState(false);
+  const [confirmClearResults, setConfirmClearResults] = useState(false);
+  const [clearingResults, setClearingResults] = useState(false);
+  const [resultsNotice, setResultsNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [savingEdited, setSavingEdited] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const effectiveGrade = customGrade.trim() || configGrade;
+
+  // Keep synced when parent passes updated results
+  useEffect(() => {
+    setResults(initialResults);
+  }, [initialResults]);
+
+  // Always refresh latest scores from Google Sheet when Admin opens (avoids stale empty view)
+  useEffect(() => {
+    let cancelled = false;
+    const syncLatest = async () => {
+      setLoadingResults(true);
+      setResultsError('');
+      const res = await verifyAndFetchAdminData(adminPass);
+      if (cancelled) return;
+      setLoadingResults(false);
+      if (res.ok) {
+        setResults(res.results);
+      } else if (res.message) {
+        setResultsError(res.message);
+      }
+    };
+    void syncLatest();
+    return () => {
+      cancelled = true;
+    };
+  }, [adminPass]);
 
   const handleRefreshResults = async () => {
     setLoadingResults(true);
@@ -355,6 +388,51 @@ export function AdminView({
     }
   };
 
+  const confirmDeleteAllExamsAction = async () => {
+    setConfirmDeleteAllExams(false);
+    setDeletingAllExams(true);
+    setSaveMessage(null);
+
+    const res = await deleteAllExamsFromSheet(adminPass, exams);
+    setDeletingAllExams(false);
+    await onExamsChanged();
+
+    if (res.ok) {
+      setSaveMessage({
+        type: 'ok',
+        text: `Đã xóa toàn bộ ${res.deletedCount} đề thi trên Google Sheet.`,
+      });
+    } else {
+      setSaveMessage({
+        type: 'err',
+        text: res.message || 'Chưa thể xóa toàn bộ đề thi.',
+      });
+    }
+  };
+
+  const confirmClearResultsAction = async () => {
+    setConfirmClearResults(false);
+    setClearingResults(true);
+    setResultsNotice(null);
+    setResultsError('');
+
+    const res = await clearAllSubmissionsFromSheet(adminPass);
+    setClearingResults(false);
+
+    if (res.ok) {
+      setResults([]);
+      setResultsNotice({
+        type: 'ok',
+        text: 'Đã xóa toàn bộ bảng điểm và chi tiết bài làm trên Google Sheet.',
+      });
+    } else {
+      setResultsNotice({
+        type: 'err',
+        text: res.message || 'Không thể xóa toàn bộ bảng điểm.',
+      });
+    }
+  };
+
   const activeParsedExam = parsedExams[activePreviewIdx] || null;
 
   return (
@@ -475,8 +553,49 @@ export function AdminView({
                   <RefreshCw className={`w-4 h-4 ${loadingResults ? 'animate-spin' : ''}`} />
                   <span>Làm mới</span>
                 </button>
+                {results.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearResults(true)}
+                    disabled={clearingResults}
+                    className="inline-flex items-center gap-2 px-4 h-10 rounded-lg bg-white border border-rose-200 hover:bg-rose-50 text-sm font-medium text-rose-700"
+                  >
+                    {clearingResults ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4" />
+                    )}
+                    <span>Xóa toàn bộ bài làm</span>
+                  </button>
+                )}
               </div>
             </div>
+
+            {resultsNotice && (
+              <div
+                className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
+                  resultsNotice.type === 'ok'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-rose-200 bg-rose-50 text-rose-800'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {resultsNotice.type === 'ok' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{resultsNotice.text}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResultsNotice(null)}
+                  className="p-1 opacity-70 hover:opacity-100"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             {resultsError && (
               <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -1152,14 +1271,31 @@ export function AdminView({
                     Toàn bộ đề vĩnh viễn trên Google Sheet và các đề mẫu kiểm tra.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onExamsChanged()}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Đồng bộ lại</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onExamsChanged()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Đồng bộ lại</span>
+                  </button>
+                  {exams.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={deletingAllExams}
+                      onClick={() => setConfirmDeleteAllExams(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-700 bg-white border border-rose-200 rounded-lg hover:bg-rose-50"
+                    >
+                      {deletingAllExams ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>Xóa toàn bộ bài thi</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {exams.length === 0 ? (
@@ -1260,22 +1396,27 @@ export function AdminView({
                     className="rounded-xl border border-slate-200 p-4 space-y-2.5 bg-white"
                   >
                     <div className="text-sm font-bold text-slate-900">
-                      {item.phan} · {item.cauSo}
+                      {item.phan}
+                      {item.cauSo ? ` · ${item.cauSo}` : ''}
                     </div>
-                    <MathText
-                      content={item.noiDungCauHoi}
-                      className="text-sm text-slate-800 bg-slate-50 border border-slate-100 rounded-lg p-3"
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
-                      <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900">
-                        <div className="text-xs font-medium text-rose-700 mb-0.5">Học sinh chọn</div>
-                        <MathText content={item.dapAnHocSinh || 'Bỏ trống'} inline />
+                    {item.noiDungCauHoi && (
+                      <MathText
+                        content={item.noiDungCauHoi}
+                        className="text-sm text-slate-800 bg-slate-50 border border-slate-100 rounded-lg p-3"
+                      />
+                    )}
+                    {(item.dapAnHocSinh || item.dapAnDung) && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+                        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900">
+                          <div className="text-xs font-medium text-rose-700 mb-0.5">Học sinh chọn</div>
+                          <MathText content={item.dapAnHocSinh || 'Bỏ trống'} inline />
+                        </div>
+                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
+                          <div className="text-xs font-medium text-emerald-700 mb-0.5">Đáp án đúng</div>
+                          <MathText content={item.dapAnDung || '—'} inline />
+                        </div>
                       </div>
-                      <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
-                        <div className="text-xs font-medium text-emerald-700 mb-0.5">Đáp án đúng</div>
-                        <MathText content={item.dapAnDung} inline />
-                      </div>
-                    </div>
+                    )}
                   </div>
                 ))
               )}
@@ -1370,6 +1511,88 @@ export function AdminView({
                 className="px-4 h-10 rounded-lg bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white"
               >
                 {confirmDeleteExam.isSample ? 'Ẩn đề mẫu' : 'Xóa vĩnh viễn'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirm Delete ALL Exams */}
+      {confirmDeleteAllExams && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-slate-900/50"
+            onClick={() => setConfirmDeleteAllExams(false)}
+          />
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Xóa toàn bộ bài thi ({exams.length} đề)?
+                </h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  Tất cả đề thi đã lưu trên Google Sheet sẽ bị xóa sạch tự động và không thể hoàn tác. Thầy/Cô có chắc chắn muốn tiếp tục?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteAllExams(false)}
+                className="px-4 h-10 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmDeleteAllExamsAction()}
+                className="px-4 h-10 rounded-lg bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white"
+              >
+                Xóa tất cả trên Google Sheet
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirm Clear ALL Submissions */}
+      {confirmClearResults && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-slate-900/50"
+            onClick={() => setConfirmClearResults(false)}
+          />
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Xóa toàn bộ bảng điểm ({results.length} lượt)?
+                </h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  Toàn bộ điểm thi và chi tiết câu sai của học sinh trên Google Sheet sẽ bị xóa sạch. Thao tác này không thể hoàn tác.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClearResults(false)}
+                className="px-4 h-10 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmClearResultsAction()}
+                className="px-4 h-10 rounded-lg bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white"
+              >
+                Xóa sạch bảng điểm
               </button>
             </div>
           </div>

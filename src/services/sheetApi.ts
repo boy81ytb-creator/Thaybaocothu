@@ -1,4 +1,4 @@
-import { GOOGLE_SCRIPT_URL } from '../config/sheetConfig';
+import { GOOGLE_SCRIPT_URL, GOOGLE_SHEET_LINK } from '../config/sheetConfig';
 import { SAMPLE_EXAMS } from '../data/sampleExams';
 import type { Exam, SubmissionRecord, WrongAnswerItem } from '../types/exam';
 
@@ -212,15 +212,129 @@ function getField(raw: Record<string, unknown>, candidates: string[]): unknown {
   return undefined;
 }
 
+function getSheetIdFromLink(): string {
+  const m = GOOGLE_SHEET_LINK.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : '';
+}
+
+/**
+ * RFC-4180 compliant CSV parser supporting multiline quoted cells and escaped "" quotes.
+ */
+function parseCsvRows(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i += 1) {
+    const ch = csvText[i];
+    const next = csvText[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r' && next === '\n') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+      i += 1;
+    } else if (ch === '\n' || ch === '\r') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+
+  return rows;
+}
+
 function parsePlainWrongAnswerLines(text: string): WrongAnswerItem[] {
-  const lines = text
-    .split(/\r?\n|;\s*(?=(?:Phần|P\d|Câu)\b)/i)
+  const normalizedText = text.replace(/\r\n/g, '\n').trim();
+  if (!normalizedText) return [];
+
+  // Exact Google Sheet format used by the live Apps Script:
+  // "1. [Phần I - Câu 1] <stem>\n   → HS chọn (Sai): <chosen> | Đáp án đúng: <correct>"
+  const bracketSplitRegex = /(?:^|\n|\s{2,}|\b)\d+\.\s*\[([^\]]+)\]\s*/g;
+  const markers: Array<{ label: string; start: number; bodyStart: number }> = [];
+  let bm: RegExpExecArray | null;
+  while ((bm = bracketSplitRegex.exec(normalizedText)) !== null) {
+    markers.push({
+      label: bm[1].trim(),
+      start: bm.index,
+      bodyStart: bm.index + bm[0].length,
+    });
+  }
+
+  if (markers.length > 0) {
+    const items: WrongAnswerItem[] = [];
+    for (let i = 0; i < markers.length; i += 1) {
+      const cur = markers[i];
+      const end = i + 1 < markers.length ? markers[i + 1].start : normalizedText.length;
+      const body = normalizedText.slice(cur.bodyStart, end).trim();
+
+      // Split "[Phần I - Câu 1]" or "[Phần II - Câu 1a)]"
+      const labelParts = cur.label.split(/\s*[-–|]\s*/);
+      const phan = (labelParts[0] || '').trim() || 'Câu sai';
+      const cauSo = labelParts.slice(1).join(' - ').trim();
+
+      // Split stem and "→ HS chọn (Sai): ... | Đáp án đúng: ..."
+      const arrowSplit = body.split(/\s*(?:→|->|=>)\s*(?:HS|Học\s*sinh|Em)?\s*chọn(?:\s*\([^)]*\))?\s*:\s*/i);
+      const noiDungCauHoi = (arrowSplit[0] || '').trim();
+      let dapAnHocSinh = 'Bỏ trống';
+      let dapAnDung = '';
+
+      if (arrowSplit.length > 1) {
+        const tail = arrowSplit.slice(1).join(' ').trim();
+        const rightSplit = tail.split(/\s*\|\s*(?:Đáp\s*án(?:\s*đúng)?|ĐA(?:\s*đúng)?)\s*:\s*/i);
+        dapAnHocSinh = (rightSplit[0] || 'Bỏ trống').trim() || 'Bỏ trống';
+        dapAnDung = (rightSplit[1] || '').trim();
+      } else {
+        // Fallback if only "| Đáp án đúng:" appears
+        const rightOnly = body.split(/\s*\|\s*(?:Đáp\s*án(?:\s*đúng)?|ĐA(?:\s*đúng)?)\s*:\s*/i);
+        if (rightOnly.length > 1) {
+          dapAnDung = rightOnly[1].trim();
+        }
+      }
+
+      items.push({
+        phan,
+        cauSo,
+        noiDungCauHoi,
+        dapAnHocSinh,
+        dapAnDung,
+      });
+    }
+    return items;
+  }
+
+  // Generic line-based fallback for other formats
+  const lines = normalizedText
+    .split(/\n|;\s*(?=(?:Phần|P\d|Câu)\b)/i)
     .map((l) => l.trim())
     .filter(Boolean);
 
   const items: WrongAnswerItem[] = [];
   for (const line of lines) {
-    // Pattern: "Phần I - Câu 2 (Chọn: A | Đúng: B)" or "P1 · Câu 3: HS=A, ĐA=B"
     const m = line.match(
       /^(.*?)\s*(?:[-–·|:]\s*)?(Câu\s*\d+[^:(]*?)(?:\s*\((.*?)\)|\s*[:|]\s*(.*))?$/i
     );
@@ -335,18 +449,46 @@ function convert2DArrayRows(rows: unknown[][]): Record<string, unknown>[] {
 
 function normalizeSubmissionRow(raw: Record<string, unknown>, idx: number): SubmissionRecord {
   const diemP1 = parseScoreNum(
-    getField(raw, ['diemPhan1', 'Điểm P1', 'Điểm phần 1', 'Điểm phần I', 'p1', 'diemP1', 'phan1'])
+    getField(raw, [
+      'Điểm Phần I',
+      'diemPhan1',
+      'Điểm P1',
+      'Điểm phần 1',
+      'Điểm phần I',
+      'p1',
+      'diemP1',
+      'phan1',
+    ])
   );
   const diemP2 = parseScoreNum(
-    getField(raw, ['diemPhan2', 'Điểm P2', 'Điểm phần 2', 'Điểm phần II', 'p2', 'diemP2', 'phan2'])
+    getField(raw, [
+      'Điểm Phần II',
+      'diemPhan2',
+      'Điểm P2',
+      'Điểm phần 2',
+      'Điểm phần II',
+      'p2',
+      'diemP2',
+      'phan2',
+    ])
   );
   const diemP3 = parseScoreNum(
-    getField(raw, ['diemPhan3', 'Điểm P3', 'Điểm phần 3', 'Điểm phần III', 'p3', 'diemP3', 'phan3'])
+    getField(raw, [
+      'Điểm Phần III',
+      'diemPhan3',
+      'Điểm P3',
+      'Điểm phần 3',
+      'Điểm phần III',
+      'p3',
+      'diemP3',
+      'phan3',
+    ])
   );
-  const rawTotal = getField(raw, ['tongDiem', 'Tổng điểm', 'Tong diem', 'score', 'total', 'diem']);
+  const rawTotal = getField(raw, ['Tổng điểm', 'tongDiem', 'Tong diem', 'score', 'total', 'diem']);
   const tongDiem = rawTotal !== undefined ? parseScoreNum(rawTotal) : diemP1 + diemP2 + diemP3;
 
   const wrongRaw = getField(raw, [
+    'Chi tiết câu sai (Câu hỏi & Đáp án sai)',
     'danhSachCauSai',
     'Chi tiết câu sai',
     'Danh sách câu sai',
@@ -363,23 +505,23 @@ function normalizeSubmissionRow(raw: Record<string, unknown>, idx: number): Subm
     id: String(getField(raw, ['id', 'rowId', 'submissionId']) ?? `sub_${idx}_${Date.now()}`),
     submittedAt: String(
       getField(raw, [
+        'Thời gian nộp',
         'submittedAt',
         'timestamp',
-        'Thời gian nộp',
         'thoiGianNop',
         'Ngày nộp',
         'Timestamp',
         'date',
       ]) ?? ''
     ),
-    khoi: String(getField(raw, ['khoi', 'Khối', 'Khối lớp', 'grade', 'mon']) ?? ''),
-    maDe: String(getField(raw, ['maDe', 'Mã đề', 'examCode', 'tenDe', 'deThi']) ?? ''),
+    khoi: String(getField(raw, ['Khối', 'khoi', 'Khối lớp', 'grade', 'mon']) ?? ''),
+    maDe: String(getField(raw, ['Mã đề', 'maDe', 'examCode', 'tenDe', 'deThi']) ?? ''),
     hoTen: String(
-      getField(raw, ['hoTen', 'Họ tên', 'Họ và tên', 'Tên học sinh', 'fullName', 'name']) ?? ''
+      getField(raw, ['Họ và tên', 'hoTen', 'Họ tên', 'Tên học sinh', 'fullName', 'name']) ?? ''
     ),
-    lop: String(getField(raw, ['lop', 'Lớp', 'Lớp học', 'className', 'class']) ?? ''),
+    lop: String(getField(raw, ['Lớp', 'lop', 'Lớp học', 'className', 'class']) ?? ''),
     thoiGianLamBai: String(
-      getField(raw, ['thoiGianLamBai', 'Thời gian làm bài', 'Thời gian', 'duration']) ?? ''
+      getField(raw, ['Thời gian làm bài', 'thoiGianLamBai', 'Thời gian', 'duration']) ?? ''
     ),
     diemPhan1: diemP1,
     diemPhan2: diemP2,
@@ -388,6 +530,25 @@ function normalizeSubmissionRow(raw: Record<string, unknown>, idx: number): Subm
     danhSachCauSai: normalizeWrongList(wrongRaw),
     syncStatus: 'synced',
   };
+}
+
+async function fetchSubmissionsFromSheetCsv(): Promise<SubmissionRecord[]> {
+  const sheetId = getSheetIdFromLink();
+  if (!sheetId) return [];
+  try {
+    const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&_t=${Date.now()}`;
+    const res = await fetch(csvUrl, { method: 'GET', redirect: 'follow' });
+    if (!res.ok) return [];
+    const csvText = await res.text();
+    const matrix = parseCsvRows(csvText);
+    if (matrix.length < 2) return [];
+    const objectRows = convert2DArrayRows(matrix);
+    return objectRows
+      .map((r, i) => normalizeSubmissionRow(r, i))
+      .filter((row) => Boolean(row.hoTen || row.maDe || row.khoi || row.submittedAt));
+  } catch {
+    return [];
+  }
 }
 
 function extractRawSubmissionRows(obj: Record<string, unknown>): unknown[] | null {
@@ -497,12 +658,31 @@ export async function verifyAndFetchAdminData(pass: string): Promise<{
         };
       }
 
-      const results = rawRows ? normalizeRowsList(rawRows) : [];
+      let results = rawRows ? normalizeRowsList(rawRows) : [];
+      // Only AFTER admin password verification succeeded above:
+      // if Apps Script returned empty or rows missing key fields/wrong answers,
+      // sync directly from the Google Sheet CSV export so scores & stats always show.
+      const needsCsvFallback =
+        results.length === 0 ||
+        results.every((r) => !r.hoTen && !r.maDe) ||
+        results.every((r) => r.danhSachCauSai.length === 0);
+
+      if (needsCsvFallback) {
+        const csvResults = await fetchSubmissionsFromSheetCsv();
+        if (csvResults.length > 0) {
+          results = csvResults;
+        }
+      }
+
       return { ok: true, results };
     }
 
     if (Array.isArray(json)) {
-      const results = normalizeRowsList(json);
+      let results = normalizeRowsList(json);
+      if (results.length === 0) {
+        const csvResults = await fetchSubmissionsFromSheetCsv();
+        if (csvResults.length > 0) results = csvResults;
+      }
       return { ok: true, results };
     }
 

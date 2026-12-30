@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   CloudCheck,
   CloudOff,
+  History,
   Home,
   Loader2,
   RefreshCw,
@@ -37,6 +38,9 @@ interface ResultViewProps {
   onRetrySync: () => void;
   onGoHome: () => void;
   onRetake: () => void;
+  isHistoryReview?: boolean;
+  submittedAt?: string;
+  onBackToHistory?: () => void;
 }
 
 export function ResultView({
@@ -51,6 +55,9 @@ export function ResultView({
   onRetrySync,
   onGoHome,
   onRetake,
+  isHistoryReview = false,
+  submittedAt,
+  onBackToHistory,
 }: ResultViewProps) {
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong'>('all');
 
@@ -83,6 +90,16 @@ export function ResultView({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {onBackToHistory && (
+              <button
+                type="button"
+                onClick={onBackToHistory}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 whitespace-nowrap shrink-0"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>{isHistoryReview ? 'Quay lại lịch sử' : 'Bài cũ'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onRetake}
@@ -126,7 +143,17 @@ export function ResultView({
 
             <div className="relative z-10 space-y-2">
               <p className="text-xs sm:text-sm font-medium text-sky-100">
-                Phiếu kết quả bài thi {autoSubmitted ? '· Tự động thu bài khi hết giờ' : ''}
+                {isHistoryReview ? 'Xem lại bài làm cũ' : 'Phiếu kết quả bài thi'}
+                {submittedAt && !Number.isNaN(new Date(submittedAt).getTime())
+                  ? ` · Nộp lúc ${new Date(submittedAt).toLocaleString('vi-VN', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}`
+                  : ''}
+                {autoSubmitted ? ' · Tự động thu bài khi hết giờ' : ''}
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
                 {student.fullName}

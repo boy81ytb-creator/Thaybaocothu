@@ -187,4 +187,17 @@ export interface Announcement {
   syncScope?: 'sheet' | 'local';
 }
 
-export type AppView = 'home' | 'exam' | 'result' | 'admin';
+export interface StudentHistoryEntry {
+  id: string;
+  submittedAt: string;
+  student: StudentInfo;
+  examSnapshot: Exam;
+  answers: StudentAnswers;
+  score: ScoreResult;
+  elapsedSeconds: number;
+  autoSubmitted: boolean;
+  syncStatus: 'saving' | 'synced' | 'failed';
+  sourceBankId?: string;
+}
+
+export type AppView = 'home' | 'exam' | 'result' | 'admin' | 'history';

@@ -638,6 +638,48 @@ async function fetchSubmissionsFromSheetCsv(): Promise<SubmissionRecord[]> {
   }
 }
 
+export async function lookupStudentSubmissionsFromSheet(
+  fullName: string,
+  className: string
+): Promise<{
+  ok: boolean;
+  results: SubmissionRecord[];
+  message?: string;
+}> {
+  const targetName = normalizeKey(fullName);
+  const targetClass = normalizeKey(className);
+  if (!targetName || !targetClass) {
+    return {
+      ok: false,
+      results: [],
+      message: 'Vui lòng nhập đầy đủ Họ và tên và Lớp để tra cứu đúng bài của em.',
+    };
+  }
+
+  const sheetId = getSheetIdFromLink();
+  if (!sheetId) {
+    return { ok: false, results: [], message: 'Chưa cấu hình liên kết bảng điểm.' };
+  }
+
+  try {
+    const allRows = await fetchSubmissionsFromSheetCsv();
+    const matched = allRows
+      .filter(
+        (r) =>
+          normalizeKey(r.hoTen) === targetName &&
+          normalizeKey(r.lop) === targetClass
+      )
+      .reverse();
+    return { ok: true, results: matched };
+  } catch {
+    return {
+      ok: false,
+      results: [],
+      message: 'Không thể kết nối bảng điểm trực tuyến lúc này. Em vẫn có thể xem các bài đã lưu trên máy.',
+    };
+  }
+}
+
 function extractRawSubmissionRows(obj: Record<string, unknown>): unknown[] | null {
   const candidates = [
     obj.results,

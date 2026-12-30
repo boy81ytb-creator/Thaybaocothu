@@ -4,6 +4,7 @@ import {
   BarChart3,
   CheckCircle2,
   Edit3,
+  ExternalLink,
   Eye,
   EyeOff,
   FileUp,
@@ -1012,6 +1013,20 @@ export function AdminView({
                       </button>
                     )}
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <a
+                    href="https://aistudio.google.com/app/api-keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-300 text-xs font-semibold text-indigo-700 hover:bg-indigo-100/70 hover:text-indigo-900 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    <span>Lấy API Key miễn phí tại Google AI Studio</span>
+                  </a>
+                  <span className="text-[11px] text-indigo-800/80">
+                    Mở liên kết → bấm <strong>Create API key</strong> → dán vào ô trên và bấm <strong>Lưu Key</strong>.
+                  </span>
                 </div>
                 <p className="text-[11px] text-indigo-800/80">
                   Ưu tiên sử dụng khóa hệ thống (<code className="font-mono">GEMINI_API_KEY</code>) nếu có. Key nhập tại đây chỉ lưu trong trình duyệt (<code className="font-mono">localStorage</code>) để đảm bảo đọc PDF thông minh hoạt động ngay cả khi deploy ra web ngoài.

@@ -4,6 +4,7 @@ import { AdminView } from './components/AdminView';
 import { ExamTakingView } from './components/ExamTakingView';
 import { HomeView } from './components/HomeView';
 import { ResultView } from './components/ResultView';
+import { StudentHistoryView } from './components/StudentHistoryView';
 import {
   fetchExamsFromSheet,
   getCachedAnnouncements,
@@ -11,12 +12,17 @@ import {
   getPendingSubmissions,
   submitExamResultToSheet,
 } from './services/sheetApi';
+import {
+  saveStudentHistoryEntry,
+  updateStudentHistorySyncStatus,
+} from './services/studentHistoryStorage';
 import type {
   Announcement,
   AppView,
   Exam,
   ScoreResult,
   StudentAnswers,
+  StudentHistoryEntry,
   StudentInfo,
   SubmissionRecord,
 } from './types/exam';
@@ -46,6 +52,8 @@ export default function App() {
   const [lastElapsedSeconds, setLastElapsedSeconds] = useState<number>(0);
   const [lastAutoSubmitted, setLastAutoSubmitted] = useState<boolean>(false);
   const [lastSubmissionRecord, setLastSubmissionRecord] = useState<SubmissionRecord | null>(null);
+  const [lastSubmittedAt, setLastSubmittedAt] = useState<string>('');
+  const [isHistoryReview, setIsHistoryReview] = useState<boolean>(false);
   const [syncStatus, setSyncStatus] = useState<'saving' | 'synced' | 'failed'>('saving');
   const [syncError, setSyncError] = useState<string>('');
 
@@ -113,17 +121,36 @@ export default function App() {
     setLastElapsedSeconds(elapsedSeconds);
     setLastAutoSubmitted(autoSubmitted);
     setLastSubmissionRecord(record);
+    setLastSubmittedAt(record.submittedAt);
+    setIsHistoryReview(false);
     setSyncStatus('saving');
     setSyncError('');
     setView('result');
     window.scrollTo({ top: 0, behavior: 'auto' });
 
+    // Save complete attempt snapshot locally (IndexedDB) so students can review full exam after exiting
+    const historyEntry: StudentHistoryEntry = {
+      id: record.id,
+      submittedAt: record.submittedAt,
+      student: studentInfo,
+      examSnapshot: activeExam,
+      answers,
+      score,
+      elapsedSeconds,
+      autoSubmitted,
+      syncStatus: 'saving',
+      sourceBankId: activeSourceBankId,
+    };
+    void saveStudentHistoryEntry(historyEntry);
+
     const res = await submitExamResultToSheet(record);
     if (res.ok) {
       setSyncStatus('synced');
+      void updateStudentHistorySyncStatus(record.id, 'synced');
     } else {
       setSyncStatus('failed');
       setSyncError(res.message || 'Mất kết nối mạng');
+      void updateStudentHistorySyncStatus(record.id, 'failed');
     }
     setPendingSubmissions(getPendingSubmissions());
   };
@@ -135,16 +162,64 @@ export default function App() {
     const res = await submitExamResultToSheet(lastSubmissionRecord);
     if (res.ok) {
       setSyncStatus('synced');
+      void updateStudentHistorySyncStatus(lastSubmissionRecord.id, 'synced');
     } else {
       setSyncStatus('failed');
       setSyncError(res.message || 'Mất kết nối mạng');
+      void updateStudentHistorySyncStatus(lastSubmissionRecord.id, 'failed');
     }
     setPendingSubmissions(getPendingSubmissions());
   };
 
   const handleRetryPendingSubmission = async (record: SubmissionRecord) => {
-    await submitExamResultToSheet(record);
+    const res = await submitExamResultToSheet(record);
+    if (res.ok) {
+      void updateStudentHistorySyncStatus(record.id, 'synced');
+    }
     setPendingSubmissions(getPendingSubmissions());
+  };
+
+  const handleOpenHistory = () => {
+    setView('history');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleReviewHistoryEntry = (entry: StudentHistoryEntry) => {
+    const rebuiltRecord: SubmissionRecord = {
+      id: entry.id,
+      submittedAt: entry.submittedAt,
+      khoi: entry.student.grade,
+      maDe: entry.student.examCode,
+      hoTen: entry.student.fullName,
+      lop: entry.student.className,
+      thoiGianLamBai: formatDuration(entry.elapsedSeconds),
+      durationSeconds: entry.elapsedSeconds,
+      diemPhan1: entry.score.diemPhan1,
+      diemPhan2: entry.score.diemPhan2,
+      diemPhan3: entry.score.diemPhan3,
+      tongDiem: entry.score.tongDiem,
+      danhSachCauSai: entry.score.danhSachCauSai,
+      syncStatus: entry.syncStatus === 'synced' ? 'synced' : 'failed',
+    };
+    setActiveExam(entry.examSnapshot);
+    setActiveSourceBankId(entry.sourceBankId);
+    setStudentInfo(entry.student);
+    setLastAnswers(entry.answers);
+    setLastScore(entry.score);
+    setLastElapsedSeconds(entry.elapsedSeconds);
+    setLastAutoSubmitted(entry.autoSubmitted);
+    setLastSubmissionRecord(rebuiltRecord);
+    setLastSubmittedAt(entry.submittedAt);
+    setIsHistoryReview(true);
+    setSyncStatus(entry.syncStatus === 'synced' ? 'synced' : 'failed');
+    setSyncError('');
+    setView('result');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleRetakeHistoryEntry = (entry: StudentHistoryEntry) => {
+    setIsHistoryReview(false);
+    handleStartExam(entry.examSnapshot, entry.student, entry.sourceBankId);
   };
 
   const handleOpenAdmin = () => {
@@ -172,6 +247,7 @@ export default function App() {
   };
 
   const handleGoHome = () => {
+    setIsHistoryReview(false);
     setView('home');
     setPendingSubmissions(getPendingSubmissions());
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -182,6 +258,7 @@ export default function App() {
       handleGoHome();
       return;
     }
+    setIsHistoryReview(false);
     setLastAnswers(null);
     setLastScore(null);
     setLastSubmissionRecord(null);
@@ -201,7 +278,16 @@ export default function App() {
           onRefreshExams={() => void refreshExams()}
           onRetryPending={handleRetryPendingSubmission}
           onStartExam={handleStartExam}
+          onOpenHistory={handleOpenHistory}
           onOpenAdmin={handleOpenAdmin}
+        />
+      )}
+
+      {view === 'history' && (
+        <StudentHistoryView
+          onGoHome={handleGoHome}
+          onReviewLocalEntry={handleReviewHistoryEntry}
+          onRetakeLocalEntry={handleRetakeHistoryEntry}
         />
       )}
 
@@ -226,6 +312,9 @@ export default function App() {
           onRetrySync={() => void handleRetryCurrentSync()}
           onGoHome={handleGoHome}
           onRetake={handleRetake}
+          isHistoryReview={isHistoryReview}
+          submittedAt={lastSubmittedAt}
+          onBackToHistory={handleOpenHistory}
         />
       )}
 

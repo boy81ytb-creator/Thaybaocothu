@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  History,
   Layers,
   Lock,
   RefreshCw,
@@ -38,6 +39,7 @@ interface HomeViewProps {
   onRefreshExams: () => void;
   onRetryPending: (record: SubmissionRecord) => Promise<void>;
   onStartExam: (exam: Exam, student: StudentInfo, sourceBankId?: string) => void;
+  onOpenHistory: () => void;
   onOpenAdmin: () => void;
 }
 
@@ -52,6 +54,7 @@ export function HomeView({
   onRefreshExams,
   onRetryPending,
   onStartExam,
+  onOpenHistory,
   onOpenAdmin,
 }: HomeViewProps) {
   const [fullName, setFullName] = useState('');
@@ -215,14 +218,25 @@ export function HomeView({
             />
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-blue-800 bg-gradient-to-r from-blue-50 to-teal-50 border border-blue-200/90 rounded-xl hover:from-blue-100 hover:to-teal-100 hover:border-blue-300 transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-4px_rgba(37,99,235,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          >
-            <Lock className="w-4 h-4 shrink-0 text-blue-600" />
-            <span>Quản trị</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenHistory}
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-teal-800 bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200/90 rounded-xl hover:from-teal-100 hover:to-emerald-100 hover:border-teal-300 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+            >
+              <History className="w-4 h-4 shrink-0 text-teal-600" />
+              <span className="hidden sm:inline">Tra cứu điểm</span>
+              <span className="sm:hidden">Bài cũ</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-blue-800 bg-gradient-to-r from-blue-50 to-teal-50 border border-blue-200/90 rounded-xl hover:from-blue-100 hover:to-teal-100 hover:border-blue-300 transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-4px_rgba(37,99,235,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <Lock className="w-4 h-4 shrink-0 text-blue-600" />
+              <span>Quản trị</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -605,6 +619,17 @@ export function HomeView({
                 <span>Bắt đầu làm bài</span>
                 <ArrowRight className="w-4.5 h-4.5 transition-transform duration-150 group-hover:translate-x-1" />
               </button>
+
+              <div className="text-center pt-0.5">
+                <button
+                  type="button"
+                  onClick={onOpenHistory}
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-teal-700 hover:text-teal-900 underline-offset-4 hover:underline transition-colors"
+                >
+                  <History className="w-4 h-4 shrink-0" />
+                  <span>Đã làm bài trước đó? Tra cứu điểm & xem lại bài cũ</span>
+                </button>
+              </div>
             </div>
           </form>
         </section>

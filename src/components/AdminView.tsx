@@ -4,7 +4,6 @@ import {
   BarChart3,
   CheckCircle2,
   Edit3,
-  ExternalLink,
   FileUp,
   Home,
   Loader2,
@@ -23,7 +22,6 @@ import {
   DEFAULT_BANK_COUNTS,
   DEFAULT_DURATION_MINUTES,
   DEFAULT_GRADES,
-  GOOGLE_SHEET_LINK,
   SCORING_PRESETS,
 } from '../config/sheetConfig';
 import {
@@ -458,16 +456,6 @@ export function AdminView({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <a
-              href={GOOGLE_SHEET_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 whitespace-nowrap shrink-0"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Mở Google Sheet gốc</span>
-            </a>
-
             <button
               type="button"
               onClick={onGoHome}
@@ -571,15 +559,6 @@ export function AdminView({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <a
-                  href={GOOGLE_SHEET_LINK}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sm:hidden inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Google Sheet</span>
-                </a>
                 <button
                   type="button"
                   onClick={handleRefreshResults}

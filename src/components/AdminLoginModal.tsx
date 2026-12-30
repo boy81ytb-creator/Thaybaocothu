@@ -36,18 +36,20 @@ export function AdminLoginModal({ onClose, onSuccess }: AdminLoginModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]" onClick={onClose} />
       <form
         onSubmit={handleSubmit}
-        className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-5"
+        className="relative bg-white rounded-3xl max-w-md w-full overflow-hidden math-card-shadow border border-sky-100 animate-soft-enter"
       >
+        <div className="h-1 w-full math-rainbow-bar" aria-hidden="true" />
+        <div className="p-6 sm:p-7 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl math-hero-band text-white flex items-center justify-center shrink-0 shadow-[0_6px_16px_-6px_rgba(3,105,161,0.5)]">
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Đăng nhập Quản trị</h2>
+              <h2 className="font-display text-lg font-bold text-slate-900">Đăng nhập Quản trị</h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Xác thực trực tiếp qua Google Sheet của Thầy/Cô
               </p>
@@ -75,7 +77,7 @@ export function AdminLoginModal({ onClose, onSuccess }: AdminLoginModalProps) {
               onChange={(e) => setPassword(e.target.value)}
               autoFocus
               placeholder="Nhập mật khẩu..."
-              className="w-full h-11 pl-3.5 pr-10 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600 focus:border-sky-600"
+              className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
             />
             <button
               type="button"
@@ -89,7 +91,7 @@ export function AdminLoginModal({ onClose, onSuccess }: AdminLoginModalProps) {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">
+          <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
@@ -99,18 +101,19 @@ export function AdminLoginModal({ onClose, onSuccess }: AdminLoginModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 h-10 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700"
+            className="px-4 h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700"
           >
             Hủy
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-sm font-semibold text-white"
+            className="inline-flex items-center gap-2 px-5 h-10 rounded-xl math-btn-primary text-sm font-semibold text-white"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{loading ? 'Đang kiểm tra...' : 'Đăng nhập'}</span>
           </button>
+        </div>
         </div>
       </form>
     </div>

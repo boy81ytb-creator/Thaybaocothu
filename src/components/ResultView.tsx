@@ -21,7 +21,7 @@ import {
   formatScore,
   isShortAnswerCorrect,
 } from '../utils/mathFormat';
-import { MathBrandMark, TeacherContact } from './MathBrandMark';
+import { ColorfulBrandName, MathBrandMark, TeacherContact } from './MathBrandMark';
 import { MathText } from './MathText';
 
 interface ResultViewProps {
@@ -72,12 +72,13 @@ export function ResultView({
 
   return (
     <div className="min-h-screen flex flex-col math-grid-bg">
-      <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-20">
+      <header className="bg-white/92 backdrop-blur-md border-b border-sky-200/70 sticky top-0 z-20">
+        <div className="h-1 w-full math-rainbow-bar" aria-hidden="true" />
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <MathBrandMark size={34} />
-            <div className="font-display font-bold text-slate-900 text-base sm:text-lg truncate">
-              {BRAND_NAME}
+            <MathBrandMark size={36} />
+            <div className="truncate">
+              <ColorfulBrandName text={BRAND_NAME} className="text-base sm:text-lg" />
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -102,30 +103,47 @@ export function ResultView({
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
-        {/* Bright Clean Result Summary Card */}
-        <section className="bg-white border border-sky-100 rounded-2xl overflow-hidden math-card-shadow">
-          <div className="bg-gradient-to-r from-sky-50 via-white to-teal-50/60 border-b border-sky-100 px-6 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <p className="text-xs sm:text-sm font-semibold text-sky-700">
+        {/* Celebratory Luminous Result Summary Card */}
+        <section className="bg-white border border-sky-200/70 rounded-3xl overflow-hidden math-card-shadow animate-soft-enter">
+          <div className="h-1 w-full math-rainbow-bar" aria-hidden="true" />
+          <div className="relative math-hero-band text-white px-6 sm:px-9 py-7 sm:py-8 overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 360 140"
+              className="pointer-events-none select-none absolute right-0 bottom-0 h-full w-72 sm:w-96 opacity-18"
+              fill="none"
+            >
+              <path
+                d="M10 120 C75 20, 145 20, 200 72 C245 112, 295 62, 355 15"
+                stroke="#FFFFFF"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <circle cx="112" cy="37" r="5" fill="#FDE047" />
+              <circle cx="272" cy="85" r="3.5" fill="#5EEAD4" />
+            </svg>
+
+            <div className="relative z-10 space-y-2">
+              <p className="text-xs sm:text-sm font-medium text-sky-100">
                 Phiếu kết quả bài thi {autoSubmitted ? '· Tự động thu bài khi hết giờ' : ''}
               </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
                 {student.fullName}
               </h1>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600">
-                <span>Lớp: <strong className="text-slate-900">{student.className}</strong></span>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-sky-100/95">
+                <span>Lớp: <strong className="text-white">{student.className}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Khối: <strong className="text-slate-900">{student.grade}</strong></span>
+                <span>Khối: <strong className="text-white">{student.grade}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Mã đề: <strong className="text-slate-900">{student.examCode}</strong></span>
+                <span>Mã đề: <strong className="text-white">{student.examCode}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Thời gian làm bài: <strong className="text-slate-900 tabular-nums">{formatDuration(elapsedSeconds)}</strong></span>
+                <span>Thời gian làm bài: <strong className="text-white tabular-nums">{formatDuration(elapsedSeconds)}</strong></span>
               </div>
             </div>
 
-            <div className="sm:text-right shrink-0 border-t border-sky-100 pt-4 sm:border-t-0 sm:pt-0">
-              <div className="text-xs font-medium text-slate-500">Tổng điểm (thang 10)</div>
-              <div className="font-mono text-5xl font-bold text-sky-700 tabular-nums leading-tight">
+            <div className="relative z-10 sm:text-right shrink-0 border-t border-white/20 pt-4 sm:border-t-0 sm:pt-0">
+              <div className="text-xs font-medium text-sky-100">Tổng điểm (thang 10)</div>
+              <div className="font-mono text-5xl sm:text-6xl font-bold text-amber-300 tabular-nums leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.18)]">
                 {formatScore(score.tongDiem)}
               </div>
             </div>
@@ -135,10 +153,10 @@ export function ResultView({
 
           {/* Breakdown strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-xs text-slate-500">Phần I · Trắc nghiệm 4 lựa chọn</div>
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-50/90 to-white border border-blue-200/80">
+              <div className="text-xs font-medium text-blue-800">Phần I · Trắc nghiệm 4 lựa chọn</div>
               <div className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                <span className="font-mono text-xl font-bold text-blue-700 tabular-nums">
                   {formatScore(score.diemPhan1)} điểm
                 </span>
                 <span className="text-xs text-slate-600 tabular-nums">
@@ -147,10 +165,10 @@ export function ResultView({
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-xs text-slate-500">Phần II · Đúng – Sai</div>
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-teal-50/90 to-white border border-teal-200/80">
+              <div className="text-xs font-medium text-teal-800">Phần II · Đúng – Sai</div>
               <div className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                <span className="font-mono text-xl font-bold text-teal-700 tabular-nums">
                   {formatScore(score.diemPhan2)} điểm
                 </span>
                 <span className="text-xs text-slate-600 tabular-nums">
@@ -159,10 +177,10 @@ export function ResultView({
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-xs text-slate-500">Phần III · Trả lời ngắn</div>
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-50/90 to-white border border-amber-200/80">
+              <div className="text-xs font-medium text-amber-800">Phần III · Trả lời ngắn</div>
               <div className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                <span className="font-mono text-xl font-bold text-amber-700 tabular-nums">
                   {formatScore(score.diemPhan3)} điểm
                 </span>
                 <span className="text-xs text-slate-600 tabular-nums">

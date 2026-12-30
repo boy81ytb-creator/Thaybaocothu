@@ -6,11 +6,13 @@ import { HomeView } from './components/HomeView';
 import { ResultView } from './components/ResultView';
 import {
   fetchExamsFromSheet,
+  getCachedAnnouncements,
   getCachedExams,
   getPendingSubmissions,
   submitExamResultToSheet,
 } from './services/sheetApi';
 import type {
+  Announcement,
   AppView,
   Exam,
   ScoreResult,
@@ -24,8 +26,11 @@ import { formatDuration, generateUid, gradeExam } from './utils/mathFormat';
 export default function App() {
   const [view, setView] = useState<AppView>('home');
 
-  // Exam repository (loaded immediately from cache + background synced with Google Sheet)
+  // Exam & announcement repository (loaded immediately from cache + background synced with Google Sheet)
   const [exams, setExams] = useState<Exam[]>(() => getCachedExams());
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
+    getCachedAnnouncements()
+  );
   const [isLoadingExams, setIsLoadingExams] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pendingSubmissions, setPendingSubmissions] = useState<SubmissionRecord[]>(() =>
@@ -54,6 +59,7 @@ export default function App() {
     setLoadError(null);
     const res = await fetchExamsFromSheet();
     setExams(res.exams);
+    setAnnouncements(res.announcements);
     if (res.error) setLoadError(res.error);
     setIsLoadingExams(false);
   }, []);
@@ -188,6 +194,7 @@ export default function App() {
       {view === 'home' && (
         <HomeView
           exams={exams}
+          announcements={announcements}
           isLoadingExams={isLoadingExams}
           loadError={loadError}
           pendingSubmissions={pendingSubmissions}
@@ -227,6 +234,8 @@ export default function App() {
           adminPass={adminPass}
           initialResults={adminResults}
           exams={exams}
+          announcements={announcements}
+          onAnnouncementsChanged={setAnnouncements}
           onExamsChanged={refreshExams}
           onGoHome={handleGoHome}
           onLogout={handleAdminLogout}

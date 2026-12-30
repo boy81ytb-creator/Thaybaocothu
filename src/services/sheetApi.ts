@@ -1,6 +1,17 @@
 import { GOOGLE_SCRIPT_URL, GOOGLE_SHEET_LINK } from '../config/sheetConfig';
 import { SAMPLE_EXAMS } from '../data/sampleExams';
-import type { Exam, SubmissionRecord, WrongAnswerItem } from '../types/exam';
+import type { Announcement, Exam, SubmissionRecord, WrongAnswerItem } from '../types/exam';
+import {
+  deleteAttachmentBlob,
+  loadLocalAnnouncements,
+  mergeAnnouncements,
+  saveAttachmentBlob,
+  saveLocalAnnouncements,
+  sortAnnouncements,
+} from './announcementStorage';
+
+const ANNOUNCEMENT_ID_PREFIX = '__ann_';
+const ANNOUNCEMENT_GRADE_TAG = '__THONG_BAO__';
 
 const CACHE_EXAMS_KEY = 'tb_ct_cached_exams_v1';
 const HIDDEN_SAMPLES_KEY = 'tb_ct_hidden_samples_v1';
@@ -136,8 +147,44 @@ export function saveCachedExams(remoteExams: Exam[]): void {
   }
 }
 
+function extractAnnouncementFromExamRecord(exam: Exam): Announcement | null {
+  if (!exam.id.startsWith(ANNOUNCEMENT_ID_PREFIX) && exam.grade !== ANNOUNCEMENT_GRADE_TAG) {
+    return null;
+  }
+  const metaJson = exam.part1?.[0]?.content;
+  if (!metaJson) return null;
+  try {
+    const parsed = JSON.parse(metaJson) as Partial<Announcement>;
+    if (!parsed || !parsed.id || !parsed.title) return null;
+    return {
+      id: String(parsed.id),
+      title: String(parsed.title),
+      content: String(parsed.content ?? ''),
+      type:
+        parsed.type === 'important' || parsed.type === 'schedule' ? parsed.type : 'info',
+      pinned: Boolean(parsed.pinned),
+      active: parsed.active !== false,
+      createdAt: String(parsed.createdAt ?? exam.createdAt ?? new Date().toISOString()),
+      updatedAt: String(parsed.updatedAt ?? exam.updatedAt ?? new Date().toISOString()),
+      externalUrl: parsed.externalUrl ? String(parsed.externalUrl) : undefined,
+      attachment:
+        parsed.attachment && parsed.attachment.id && parsed.attachment.name
+          ? parsed.attachment
+          : undefined,
+      syncScope: 'sheet',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function getCachedAnnouncements(): Announcement[] {
+  return loadLocalAnnouncements();
+}
+
 export async function fetchExamsFromSheet(): Promise<{
   exams: Exam[];
+  announcements: Announcement[];
   remoteCount: number;
   error?: string;
 }> {
@@ -161,22 +208,61 @@ export async function fetchExamsFromSheet(): Promise<{
       rawList = json.items;
     }
 
-    const parsed: Exam[] = [];
+    const parsedExams: Exam[] = [];
+    const parsedAnnouncements: Announcement[] = [];
     for (const item of rawList) {
       if (item && typeof item === 'object') {
         const normalized = normalizeRemoteExam(item as Record<string, unknown>);
-        if (normalized) parsed.push(normalized);
+        if (!normalized) continue;
+        if (
+          normalized.id.startsWith(ANNOUNCEMENT_ID_PREFIX) ||
+          normalized.grade === ANNOUNCEMENT_GRADE_TAG
+        ) {
+          const ann = extractAnnouncementFromExamRecord(normalized);
+          if (ann) parsedAnnouncements.push(ann);
+        } else {
+          parsedExams.push(normalized);
+        }
       }
     }
 
-    saveCachedExams(parsed);
+    // Also support native announcements array if Apps Script returns it
+    if (json && typeof json === 'object' && Array.isArray(json.announcements)) {
+      for (const rawAnn of json.announcements as unknown[]) {
+        if (rawAnn && typeof rawAnn === 'object') {
+          const a = rawAnn as Partial<Announcement>;
+          if (a.id && a.title) {
+            parsedAnnouncements.push({
+              id: String(a.id),
+              title: String(a.title),
+              content: String(a.content ?? ''),
+              type: a.type === 'important' || a.type === 'schedule' ? a.type : 'info',
+              pinned: Boolean(a.pinned),
+              active: a.active !== false,
+              createdAt: String(a.createdAt ?? new Date().toISOString()),
+              updatedAt: String(a.updatedAt ?? new Date().toISOString()),
+              externalUrl: a.externalUrl ? String(a.externalUrl) : undefined,
+              attachment: a.attachment,
+              syncScope: 'sheet',
+            });
+          }
+        }
+      }
+    }
+
+    const mergedAnnouncements = mergeAnnouncements(loadLocalAnnouncements(), parsedAnnouncements);
+    saveLocalAnnouncements(mergedAnnouncements);
+    saveCachedExams(parsedExams);
+
     return {
-      exams: mergeWithSamples(parsed),
-      remoteCount: parsed.length,
+      exams: mergeWithSamples(parsedExams),
+      announcements: mergedAnnouncements,
+      remoteCount: parsedExams.length,
     };
   } catch (err) {
     return {
       exams: getCachedExams(),
+      announcements: loadLocalAnnouncements(),
       remoteCount: 0,
       error: err instanceof Error ? err.message : 'Không thể kết nối kho đề trực tuyến',
     };
@@ -1085,3 +1171,144 @@ export async function clearAllSubmissionsFromSheet(
     };
   }
 }
+
+export async function saveAnnouncementToSheet(
+  pass: string,
+  announcement: Announcement
+): Promise<{
+  ok: boolean;
+  syncScope: 'sheet' | 'local';
+  announcement: Announcement;
+  message?: string;
+}> {
+  const nowIso = new Date().toISOString();
+  const normalized: Announcement = {
+    ...announcement,
+    updatedAt: nowIso,
+    createdAt: announcement.createdAt || nowIso,
+  };
+
+  // Persist large attachment blob inside IndexedDB so it never hits localStorage quota
+  if (normalized.attachment?.dataUrl) {
+    await saveAttachmentBlob(normalized.attachment.id, normalized.attachment.dataUrl);
+  }
+
+  // Build Google-Sheet-safe carrier payload (stay well below 50,000-char cell limit)
+  const remoteAttachment = normalized.attachment
+    ? normalized.attachment.dataUrl && normalized.attachment.dataUrl.length <= 34000
+      ? { ...normalized.attachment, storedLocallyOnly: false }
+      : {
+          id: normalized.attachment.id,
+          name: normalized.attachment.name,
+          mimeType: normalized.attachment.mimeType,
+          size: normalized.attachment.size,
+          storedLocallyOnly: true,
+        }
+    : undefined;
+
+  const remotePayload: Announcement = {
+    ...normalized,
+    attachment: remoteAttachment,
+    syncScope: 'sheet',
+  };
+
+  const carrierExam: Exam = {
+    id: `${ANNOUNCEMENT_ID_PREFIX}${normalized.id}`,
+    grade: ANNOUNCEMENT_GRADE_TAG,
+    code: normalized.id,
+    title: normalized.title,
+    mode: 'fixed',
+    durationMinutes: 0,
+    scoring: { part1Total: 0, part2PerItem: 0, part3Total: 0 },
+    part1: [
+      {
+        id: 'meta',
+        number: 1,
+        content: JSON.stringify(remotePayload),
+        options: [],
+        correctAnswer: '',
+      },
+    ],
+    part2: [],
+    part3: [],
+    createdAt: normalized.createdAt,
+    updatedAt: normalized.updatedAt,
+    isSample: false,
+  };
+
+  let syncScope: 'sheet' | 'local' = 'local';
+  let warningMessage: string | undefined;
+
+  if (pass.trim() && JSON.stringify(carrierExam).length <= 44000) {
+    const res = await saveExamToSheet(pass, carrierExam);
+    if (res.ok) {
+      syncScope = 'sheet';
+      if (remoteAttachment?.storedLocallyOnly) {
+        warningMessage =
+          'Đã đồng bộ thông báo lên hệ thống. Riêng file lịch học lớn chỉ lưu trên thiết bị này — hãy dán thêm link Google Drive để mọi học sinh đều mở được file.';
+      }
+    } else {
+      warningMessage = `Đã lưu trên thiết bị này (chưa đồng bộ được lên Google Sheet: ${res.message || 'Lỗi kết nối'}).`;
+    }
+  } else if (pass.trim()) {
+    warningMessage =
+      'Nội dung quá lớn để lưu trực tiếp vào Google Sheet; đã lưu an toàn trên thiết bị này.';
+  }
+
+  const finalAnnouncement: Announcement = {
+    ...normalized,
+    syncScope,
+  };
+
+  const currentLocal = loadLocalAnnouncements();
+  const nextLocal = sortAnnouncements([
+    finalAnnouncement,
+    ...currentLocal.filter((item) => item.id !== finalAnnouncement.id),
+  ]);
+  saveLocalAnnouncements(nextLocal);
+
+  return {
+    ok: true,
+    syncScope,
+    announcement: finalAnnouncement,
+    message: warningMessage,
+  };
+}
+
+export async function deleteAnnouncementFromSheet(
+  pass: string,
+  announcement: Announcement
+): Promise<{ ok: boolean; message?: string }> {
+  // Remove local metadata and blob right away
+  const remaining = loadLocalAnnouncements().filter((item) => item.id !== announcement.id);
+  saveLocalAnnouncements(remaining);
+  if (announcement.attachment?.id) {
+    await deleteAttachmentBlob(announcement.attachment.id);
+  }
+
+  if (pass.trim()) {
+    const carrierExam: Exam = {
+      id: `${ANNOUNCEMENT_ID_PREFIX}${announcement.id}`,
+      grade: ANNOUNCEMENT_GRADE_TAG,
+      code: announcement.id,
+      title: announcement.title,
+      mode: 'fixed',
+      durationMinutes: 0,
+      scoring: { part1Total: 0, part2PerItem: 0, part3Total: 0 },
+      part1: [],
+      part2: [],
+      part3: [],
+      isSample: false,
+    };
+    const res = await deleteExamFromSheet(pass, carrierExam);
+    if (!res.ok) {
+      return {
+        ok: true,
+        message: `Đã xóa trên thiết bị này (Google Sheet: ${res.message || 'chưa phản hồi'}).`,
+      };
+    }
+  }
+
+  return { ok: true };
+}
+

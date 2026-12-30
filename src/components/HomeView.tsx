@@ -11,7 +11,13 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { BRAND_NAME, DEFAULT_GRADES, HERO_MATH_IMAGE } from '../config/sheetConfig';
-import type { BankCycleState, Exam, StudentInfo, SubmissionRecord } from '../types/exam';
+import type {
+  Announcement,
+  BankCycleState,
+  Exam,
+  StudentInfo,
+  SubmissionRecord,
+} from '../types/exam';
 import {
   getCompletedVariantIds,
   getCycleCoverageStats,
@@ -19,11 +25,13 @@ import {
   regenerateBankCycle,
 } from '../utils/deckShuffle';
 import { formatScore } from '../utils/mathFormat';
-import { MathBrandMark, TeacherContact } from './MathBrandMark';
+import { AnnouncementBoard } from './AnnouncementBoard';
+import { ColorfulBrandName, MathBrandMark, TeacherContact } from './MathBrandMark';
 import { MathText } from './MathText';
 
 interface HomeViewProps {
   exams: Exam[];
+  announcements: Announcement[];
   isLoadingExams: boolean;
   loadError: string | null;
   pendingSubmissions: SubmissionRecord[];
@@ -37,6 +45,7 @@ const STUDENT_PROFILE_KEY = 'tb_ct_student_profile_v1';
 
 export function HomeView({
   exams,
+  announcements,
   isLoadingExams,
   loadError,
   pendingSubmissions,
@@ -190,41 +199,56 @@ export function HomeView({
 
   return (
     <div className="min-h-screen flex flex-col math-grid-bg">
-      {/* Clean Single-Row Top Header */}
-      <header className="bg-white/95 backdrop-blur-sm border-b border-sky-100 sticky top-0 z-20">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      {/* Crisp Colorful Single-Row Top Header */}
+      <header className="bg-white/90 backdrop-blur-md border-b border-sky-200/70 sticky top-0 z-20">
+        <div className="h-1 w-full math-rainbow-bar" aria-hidden="true" />
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onRefreshExams}
-            className="flex items-center gap-2.5 text-left min-w-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg"
+            className="flex items-center gap-2.5 text-left min-w-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
           >
-            <MathBrandMark size={36} />
-            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
-              {BRAND_NAME}
-            </span>
+            <MathBrandMark size={40} />
+            <ColorfulBrandName
+              text={BRAND_NAME}
+              className="text-base sm:text-[19px] whitespace-nowrap truncate"
+            />
           </button>
 
           <button
             type="button"
             onClick={onOpenAdmin}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-sky-50 hover:text-sky-700 hover:border-sky-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-blue-800 bg-gradient-to-r from-blue-50 to-teal-50 border border-blue-200/90 rounded-xl hover:from-blue-100 hover:to-teal-100 hover:border-blue-300 transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-4px_rgba(37,99,235,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <Lock className="w-4 h-4 shrink-0" />
-            <span>Quản trị (Admin)</span>
+            <Lock className="w-4 h-4 shrink-0 text-blue-600" />
+            <span>Quản trị</span>
           </button>
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-7 sm:py-10 space-y-8">
-        {/* Clean Light Opening Note (no CÔ THU – THẦY BẢO | GIÁO VIÊN TOÁN heading) */}
-        <section className="text-center space-y-2.5 px-2">
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-9">
+        {/* Vibrant Google-Style Multicolor Brand Centerpiece & Opening Note */}
+        <section className="text-center space-y-4 px-2 animate-soft-enter">
+          <h1
+            className="text-3xl sm:text-5xl md:text-[54px] leading-[1.16] py-1 drop-shadow-[0_3px_10px_rgba(26,115,232,0.12)]"
+            style={{ textWrap: 'balance' }}
+          >
+            <ColorfulBrandName text={BRAND_NAME} />
+          </h1>
+          <p className="text-sm sm:text-[16px] text-slate-700 leading-relaxed max-w-2xl mx-auto">
             Chuyên dạy thêm, bồi dưỡng kiến thức và ôn thi tốt nghiệp THPT môn Toán. Giúp học sinh củng cố kiến thức, rèn luyện kỹ năng giải toán, luyện đề và nâng cao kết quả học tập.
           </p>
-          <p className="text-sm sm:text-[15px] font-semibold text-teal-700">
-            Tận tâm – Dễ hiểu – Hiệu quả.
-          </p>
+          <div className="flex items-center justify-center gap-3 pt-1">
+            <span className="h-0.5 w-10 rounded-full bg-gradient-to-r from-transparent to-blue-400" aria-hidden="true" />
+            <p className="text-sm sm:text-[16px] font-bold motto-gradient-text tracking-wide">
+              Tận tâm – Dễ hiểu – Hiệu quả.
+            </p>
+            <span className="h-0.5 w-10 rounded-full bg-gradient-to-l from-transparent to-rose-400" aria-hidden="true" />
+          </div>
         </section>
+
+        {/* Student Notice & Schedule Board (auto-hidden when empty) */}
+        <AnnouncementBoard announcements={announcements} />
 
         {/* Pending offline submissions alert */}
         {pendingSubmissions.length > 0 && (
@@ -269,28 +293,66 @@ export function HomeView({
           </div>
         )}
 
-        {/* Simple, Bright, Easy-to-Use Exam Registration Card */}
-        <section>
+        {/* Luminous Focal Exam Registration Card */}
+        <section className="animate-soft-enter">
           <form
             onSubmit={handleSubmitStart}
-            className="w-full bg-white border border-sky-100 rounded-2xl overflow-hidden math-card-shadow"
+            className="w-full bg-white border border-sky-200/70 rounded-3xl overflow-hidden math-card-shadow"
           >
-            <div className="px-6 sm:px-8 py-5 bg-gradient-to-r from-sky-50/90 to-blue-50/60 border-b border-sky-100 flex items-center justify-between gap-4">
-              <div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
+            <div className="h-1 w-full math-rainbow-bar" aria-hidden="true" />
+            <div className="relative px-6 sm:px-9 py-6 sm:py-7 math-hero-band text-white overflow-hidden flex items-center justify-between gap-6">
+              {/* Colorful geometric mathematical curve decoration on the right */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 380 124"
+                className="pointer-events-none select-none absolute right-0 top-0 h-full w-64 sm:w-96 opacity-30"
+                fill="none"
+              >
+                <path d="M0 98 H380" stroke="#BAE6FD" strokeWidth="1" strokeDasharray="4 4" />
+                <path d="M48 124 V0" stroke="#BAE6FD" strokeWidth="1" strokeDasharray="4 4" />
+                <path
+                  d="M140 98 C165 36, 212 36, 254 98 Z"
+                  fill="#FDE047"
+                  fillOpacity="0.28"
+                />
+                <path
+                  d="M20 102 C88 12, 150 12, 204 68 C250 114, 298 64, 360 14"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <circle cx="116" cy="34" r="5" fill="#FDE047" />
+                <circle cx="272" cy="84" r="4.5" fill="#FB7185" />
+                <circle cx="348" cy="22" r="3.5" fill="#6EE7B7" />
+                <polygon
+                  points="300,104 336,48 364,98"
+                  stroke="#FDE68A"
+                  strokeWidth="1.4"
+                  fill="#F59E0B"
+                  fillOpacity="0.16"
+                />
+              </svg>
+
+              <div className="relative z-10 space-y-1">
+                <h2
+                  className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight"
+                  style={{ textWrap: 'balance' }}
+                >
                   Bắt đầu làm bài thi
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                </h2>
+                <p className="text-xs sm:text-sm text-sky-50/95">
                   Điền Họ tên, Lớp rồi chọn khối và mã đề bên dưới.
                 </p>
               </div>
-              <div className="hidden sm:block text-right font-mono text-xs text-sky-800 tabular-nums shrink-0">
-                <div className="font-semibold">Thang 10,0</div>
-                <div className="text-slate-500">P1 · P2 · P3</div>
+              <div className="relative z-10 hidden sm:block text-right font-mono text-xs tabular-nums shrink-0 text-sky-50">
+                <div className="text-2xl font-bold text-amber-300 leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.2)]">
+                  10,0
+                </div>
+                <div className="mt-1 opacity-95">P1 · P2 · P3</div>
               </div>
             </div>
 
-            <div className="p-6 sm:p-8 space-y-6">
+            <div className="p-6 sm:p-9 space-y-7">
               {/* Student inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
@@ -321,28 +383,35 @@ export function HomeView({
                 </div>
               </div>
 
-              {/* Grade tabs */}
+              {/* Colorful Grade tabs */}
               <div>
-                <div className="text-sm font-medium text-slate-700 mb-2">Khối lớp</div>
-                <div className="flex flex-wrap gap-1.5 p-1 bg-slate-100/90 rounded-xl">
-                  {grades.map((grade) => {
+                <div className="text-sm font-semibold text-slate-800 mb-2">Khối lớp</div>
+                <div className="flex flex-wrap gap-1.5 p-1.5 bg-gradient-to-r from-blue-50/90 via-teal-50/80 to-amber-50/80 border border-sky-100 rounded-xl">
+                  {grades.map((grade, idx) => {
                     const count = exams.filter((e) => e.grade === grade).length;
                     const active = grade === selectedGrade;
+                    const activePalettes = [
+                      'bg-gradient-to-r from-blue-600 to-sky-600 text-white shadow-[0_6px_14px_-6px_rgba(37,99,235,0.65)]',
+                      'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-[0_6px_14px_-6px_rgba(13,148,136,0.65)]',
+                      'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-[0_6px_14px_-6px_rgba(245,158,11,0.65)]',
+                      'bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-[0_6px_14px_-6px_rgba(244,63,94,0.65)]',
+                    ];
+                    const activeStyle = activePalettes[idx % activePalettes.length];
                     return (
                       <button
                         key={grade}
                         type="button"
                         onClick={() => setSelectedGrade(grade)}
-                        className={`px-4 py-2 text-sm font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
+                        className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                           active
-                            ? 'bg-sky-600 text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                            ? activeStyle
+                            : 'text-slate-700 hover:text-slate-950 hover:bg-white/80'
                         }`}
                       >
                         {grade}
                         <span
                           className={`ml-1.5 font-mono text-xs tabular-nums ${
-                            active ? 'text-sky-100' : 'text-slate-400'
+                            active ? 'text-white/90' : 'text-slate-400'
                           }`}
                         >
                           {count}
@@ -354,56 +423,73 @@ export function HomeView({
               </div>
 
               {/* Exam selection list */}
-              <div className="space-y-2.5">
-                <div className="text-sm font-medium text-slate-700">Chọn mã đề</div>
+              <div className="space-y-3">
+                <div className="text-sm font-semibold text-slate-800">Chọn mã đề</div>
 
                 {examsInGrade.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-                    Chưa có đề thi nào trong khối <strong>{selectedGrade}</strong>. Thầy/Cô có thể tải file Word (.docx) trong trang Quản trị.
+                  <div className="rounded-2xl border border-dashed border-sky-200 bg-sky-50/40 p-7 text-center text-sm text-slate-600">
+                    Chưa có đề thi nào trong khối <strong>{selectedGrade}</strong>. Thầy/Cô có thể tải file Word (.docx) hoặc PDF (.pdf) trong trang Quản trị.
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    {examsInGrade.map((exam) => {
+                  <div
+                    className={`grid gap-3 ${
+                      examsInGrade.length >= 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                    }`}
+                  >
+                    {examsInGrade.map((exam, idx) => {
                       const isSelected = exam.id === selectedExamId;
+                      const cardStripes = [
+                        'from-blue-500 to-sky-400',
+                        'from-teal-500 to-emerald-400',
+                        'from-amber-400 to-orange-500',
+                        'from-rose-500 to-pink-400',
+                      ];
+                      const stripe = cardStripes[idx % cardStripes.length];
                       return (
                         <button
                           key={exam.id}
                           type="button"
                           onClick={() => setSelectedExamId(exam.id)}
-                          className={`w-full text-left px-4 py-3.5 rounded-xl border flex items-center justify-between gap-4 transition-all ${
+                          className={`group relative overflow-hidden w-full text-left px-4 sm:px-5 pt-5 pb-4 rounded-2xl border flex items-center justify-between gap-4 transition-all duration-150 ${
                             isSelected
-                              ? 'bg-sky-50 border-sky-500 shadow-xs'
-                              : 'bg-white border-slate-200 hover:border-sky-300 hover:bg-slate-50/70'
+                              ? 'bg-gradient-to-br from-blue-50/90 via-white to-emerald-50/75 border-blue-500 shadow-[0_8px_22px_-10px_rgba(37,99,235,0.42)]'
+                              : 'bg-white border-slate-200/90 hover:border-sky-300 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-12px_rgba(2,132,199,0.28)]'
                           }`}
                         >
+                          <span
+                            aria-hidden="true"
+                            className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${stripe} ${
+                              isSelected ? 'opacity-100' : 'opacity-65 group-hover:opacity-100'
+                            } transition-opacity`}
+                          />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span
-                                className={`text-sm font-semibold ${
-                                  isSelected ? 'text-sky-950' : 'text-slate-900'
+                                className={`text-sm font-bold ${
+                                  isSelected ? 'text-blue-950' : 'text-slate-900'
                                 }`}
                               >
                                 {exam.code}
                               </span>
                               {exam.isSample && (
-                                <span className="text-xs font-medium text-amber-700">
+                                <span className="text-xs font-semibold text-amber-600">
                                   · Đề mẫu
                                 </span>
                               )}
                               {exam.mode === 'bank' && (
-                                <span className="text-xs font-medium text-teal-700">
+                                <span className="text-xs font-semibold text-teal-700">
                                   · Ngân hàng ngẫu nhiên
                                 </span>
                               )}
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 tabular-nums">
                               <span className="inline-flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5" />
+                                <Clock className="w-3.5 h-3.5 text-sky-600" />
                                 {exam.durationMinutes} phút
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className="inline-flex items-center gap-1">
-                                <Layers className="w-3.5 h-3.5" />
+                                <Layers className="w-3.5 h-3.5 text-teal-600" />
                                 {exam.mode === 'bank'
                                   ? `Ngân hàng ${exam.part1.length}/${exam.part2.length}/${exam.part3.length} câu`
                                   : `P1: ${exam.part1.length} · P2: ${exam.part2.length} · P3: ${exam.part3.length}`}
@@ -418,7 +504,7 @@ export function HomeView({
                           <div
                             className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
                               isSelected
-                                ? 'border-sky-600 bg-sky-600 text-white'
+                                ? 'border-blue-600 bg-gradient-to-br from-blue-600 to-teal-500 text-white'
                                 : 'border-slate-300 bg-white'
                             }`}
                           >
@@ -514,48 +600,55 @@ export function HomeView({
               <button
                 type="submit"
                 disabled={!selectedExam}
-                className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 text-white text-sm sm:text-base font-semibold transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-sky-600"
+                className="group w-full h-13 inline-flex items-center justify-center gap-2.5 rounded-2xl math-btn-primary text-white text-sm sm:text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-sky-600"
               >
                 <span>Bắt đầu làm bài</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4.5 h-4.5 transition-transform duration-150 group-hover:translate-x-1" />
               </button>
             </div>
           </form>
         </section>
 
-        {/* Quiet Bottom Introduction & Contact Section */}
-        <section className="pt-6 border-t border-sky-200/70 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-7 space-y-4">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-sky-700">
+        {/* Quiet Bottom Introduction & Bespoke Artwork */}
+        <section className="pt-8 border-t border-sky-200/70 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-6 space-y-5">
+            <div className="space-y-2.5">
+              <p className="text-xs font-bold tracking-wide motto-gradient-text inline-block">
                 Giới thiệu hệ thống
               </p>
               <h2
-                className="font-display text-xl sm:text-2xl font-bold text-slate-900 leading-snug"
+                className="font-display text-2xl sm:text-[26px] font-bold text-slate-900 leading-snug"
                 style={{ textWrap: 'balance' }}
               >
                 Tư duy chặt chẽ, chinh phục điểm mười môn Toán
               </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed max-w-prose">
                 Đầy đủ 3 dạng thức câu hỏi mới: trắc nghiệm nhiều lựa chọn, Đúng – Sai và trả lời ngắn. Công thức Toán hiển thị rõ nét trên cả máy tính và điện thoại.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-slate-600">
-              <span>
-                <strong className="font-mono text-sky-800 tabular-nums">{exams.length}</strong> đề & ngân hàng
-              </span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <span>
-                <strong className="font-mono text-sky-800 tabular-nums">{grades.length}</strong> khối lớp
-              </span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <span>
-                <strong className="font-mono text-sky-800 tabular-nums">3 phần</strong> chuẩn cấu trúc
-              </span>
+            <div className="grid grid-cols-3 gap-4 pt-3 border-t border-sky-200/80 max-w-md">
+              <div>
+                <div className="font-mono text-2xl font-bold text-blue-600 tabular-nums leading-tight">
+                  {exams.length}
+                </div>
+                <div className="text-xs font-medium text-slate-500 mt-0.5">Đề & ngân hàng</div>
+              </div>
+              <div>
+                <div className="font-mono text-2xl font-bold text-emerald-600 tabular-nums leading-tight">
+                  {grades.length}
+                </div>
+                <div className="text-xs font-medium text-slate-500 mt-0.5">Khối lớp</div>
+              </div>
+              <div>
+                <div className="font-mono text-2xl font-bold text-amber-600 tabular-nums leading-tight">
+                  3
+                </div>
+                <div className="text-xs font-medium text-slate-500 mt-0.5">Phần chuẩn</div>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 px-1 text-xs text-slate-500">
+            <div className="flex items-center justify-between gap-3 pt-1 text-xs text-slate-500 max-w-md">
               <span>
                 {isLoadingExams
                   ? 'Đang cập nhật kho đề từ giáo viên...'
@@ -567,7 +660,7 @@ export function HomeView({
                 type="button"
                 onClick={onRefreshExams}
                 disabled={isLoadingExams}
-                className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-medium whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 text-sky-700 hover:text-sky-900 font-semibold whitespace-nowrap shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoadingExams ? 'animate-spin' : ''}`} />
                 <span>Cập nhật</span>
@@ -575,16 +668,16 @@ export function HomeView({
             </div>
           </div>
 
-          <div className="md:col-span-5">
-            <figure className="bg-white border border-sky-100 rounded-2xl overflow-hidden math-card-shadow">
-              <div className="relative aspect-[16/10] bg-sky-50/40 overflow-hidden">
+          <div className="md:col-span-6">
+            <figure className="bg-white border border-sky-100 rounded-3xl overflow-hidden math-card-shadow">
+              <div className="relative aspect-[16/10] bg-white overflow-hidden">
                 {!imgFailed ? (
                   <img
                     src={HERO_MATH_IMAGE}
-                    alt="Đồ thị hàm số bậc ba, tiếp tuyến và diện tích tích phân trên hệ trục tọa độ Oxy"
+                    alt="Đồ thị hàm số bậc ba, tiếp tuyến, hình chóp và tích phân trên hệ trục tọa độ Oxy"
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed(true)}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-center scale-[1.16]"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-sky-50 via-white to-teal-50">
@@ -595,12 +688,12 @@ export function HomeView({
                   </div>
                 )}
               </div>
-              <figcaption className="px-4 py-2.5 border-t border-sky-100 bg-white flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-500">Giải tích & Hình học</span>
+              <figcaption className="px-5 py-3 border-t border-sky-100 bg-gradient-to-r from-blue-50/80 via-teal-50/70 to-amber-50/70 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-blue-900">Giải tích & Hình học</span>
                 <MathText
                   content="$\int_{a}^{b} f(x)\,dx = F(b) - F(a)$"
                   inline
-                  className="text-xs text-sky-900 font-medium whitespace-nowrap"
+                  className="text-xs text-teal-800 font-medium whitespace-nowrap"
                 />
               </figcaption>
             </figure>
@@ -608,11 +701,12 @@ export function HomeView({
         </section>
       </main>
 
-      <footer className="border-t border-sky-100 bg-white/95 py-5">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-slate-600">
+      <footer className="bg-white/92 backdrop-blur-sm">
+        <div className="h-0.5 w-full math-rainbow-bar opacity-80" aria-hidden="true" />
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-slate-600">
           <div className="flex items-center gap-2 font-medium text-slate-800">
-            <MathBrandMark size={22} />
-            <span className="font-display font-bold">{BRAND_NAME}</span>
+            <MathBrandMark size={24} />
+            <ColorfulBrandName text={BRAND_NAME} className="text-sm sm:text-[15px]" />
           </div>
           <TeacherContact compact />
         </div>

@@ -151,4 +151,29 @@ export interface WrongQuestionStat {
   commonWrongAnswers: Array<{ answer: string; count: number }>;
 }
 
+export type AnnouncementType = 'info' | 'important' | 'schedule';
+
+export interface ScheduleAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  dataUrl?: string;
+  storedLocallyOnly?: boolean;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  type: AnnouncementType;
+  pinned: boolean;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  externalUrl?: string;
+  attachment?: ScheduleAttachment;
+  syncScope?: 'sheet' | 'local';
+}
+
 export type AppView = 'home' | 'exam' | 'result' | 'admin';

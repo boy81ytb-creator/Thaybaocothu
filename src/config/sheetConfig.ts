@@ -2,7 +2,7 @@ export const BRAND_NAME = 'Học Toán Thầy Bảo - Cô Thu';
 export const CONTACT_LABEL = 'Thầy Bảo';
 export const CONTACT_PHONE = '0918551887';
 export const CONTACT_ZALO_URL = 'https://zalo.me/0918551887';
-export const HERO_MATH_IMAGE = '/src/assets/images/hero_math_blueprint_1798515399957.jpg';
+export const HERO_MATH_IMAGE = '/src/assets/images/math_academy_hero_1798592903147.jpg';
 
 export const GOOGLE_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbw2XsATcRnMcCqlPijk2hD0WSMwHtJ1lp3HgiHSYlnmY8A4khGY1mlJZjEdWMG0MjFZ/exec';

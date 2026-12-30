@@ -9,6 +9,7 @@ import {
   Home,
   Loader2,
   LogOut,
+  Megaphone,
   RefreshCw,
   Save,
   Search,
@@ -33,6 +34,7 @@ import {
   verifyAndFetchAdminData,
 } from '../services/sheetApi';
 import type {
+  Announcement,
   Exam,
   ExamMode,
   ScoringConfig,
@@ -42,25 +44,30 @@ import type {
 import { parseDocxFile } from '../utils/docxParser';
 import { parsePdfFile } from '../utils/pdfParser';
 import { formatScore } from '../utils/mathFormat';
+import { AdminAnnouncementsTab } from './AdminAnnouncementsTab';
 import { ExamEditor } from './ExamEditor';
-import { MathBrandMark } from './MathBrandMark';
+import { ColorfulBrandName, MathBrandMark } from './MathBrandMark';
 import { MathText } from './MathText';
 
 interface AdminViewProps {
   adminPass: string;
   initialResults: SubmissionRecord[];
   exams: Exam[];
+  announcements: Announcement[];
+  onAnnouncementsChanged: (next: Announcement[]) => void;
   onExamsChanged: () => Promise<void>;
   onGoHome: () => void;
   onLogout: () => void;
 }
 
-type AdminTab = 'scores' | 'stats' | 'exams';
+type AdminTab = 'scores' | 'stats' | 'exams' | 'announcements';
 
 export function AdminView({
   adminPass,
   initialResults,
   exams,
+  announcements,
+  onAnnouncementsChanged,
   onExamsChanged,
   onGoHome,
   onLogout,
@@ -438,12 +445,15 @@ export function AdminView({
   return (
     <div className="min-h-screen math-dot-bg pb-14">
       {/* Admin Header */}
-      <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-30">
+      <header className="bg-white/92 backdrop-blur-md border-b border-sky-200/70 sticky top-0 z-30">
+        <div className="h-1 w-full math-rainbow-bar" aria-hidden="true" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <MathBrandMark size={34} />
-            <div className="font-display text-base font-bold text-slate-900 truncate">
-              {BRAND_NAME} · Quản trị
+            <MathBrandMark size={36} />
+            <div className="text-base font-bold truncate">
+              <ColorfulBrandName text={BRAND_NAME} />
+              <span className="text-slate-400 font-normal"> · </span>
+              <span className="font-display text-slate-700">Quản trị</span>
             </div>
           </div>
 
@@ -518,10 +528,36 @@ export function AdminView({
             <Upload className="w-4 h-4" />
             <span>Tải file đề & Kho đề</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('announcements')}
+            className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === 'announcements'
+                ? 'border-teal-600 text-teal-700'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Megaphone className="w-4 h-4" />
+            <span>Thông báo & Lịch học</span>
+            {announcements.filter((a) => a.active).length > 0 && (
+              <span className="font-mono text-xs tabular-nums text-teal-700">
+                ({announcements.filter((a) => a.active).length})
+              </span>
+            )}
+          </button>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {activeTab === 'announcements' && (
+          <AdminAnnouncementsTab
+            adminPass={adminPass}
+            announcements={announcements}
+            onAnnouncementsChanged={onAnnouncementsChanged}
+          />
+        )}
+
         {/* TAB 1: SCORES & WRONG ANSWERS */}
         {activeTab === 'scores' && (
           <div className="space-y-6">
@@ -606,28 +642,28 @@ export function AdminView({
 
             {/* Summary KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white border border-slate-200 rounded-xl p-5">
+              <div className="bg-white border border-sky-100 rounded-2xl p-5 math-card-soft">
                 <div className="text-xs font-medium text-slate-500">Tổng lượt thi</div>
-                <div className="font-mono text-3xl font-bold text-slate-900 tabular-nums mt-1">
+                <div className="font-mono text-3xl sm:text-4xl font-bold text-slate-900 tabular-nums mt-1.5">
                   {summaryStats.count}
                 </div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-5">
-                <div className="text-xs font-medium text-slate-500">Điểm trung bình</div>
-                <div className="font-mono text-3xl font-bold text-sky-600 tabular-nums mt-1">
+              <div className="bg-gradient-to-br from-sky-50/80 via-white to-white border border-sky-200/80 rounded-2xl p-5 math-card-soft">
+                <div className="text-xs font-medium text-sky-800">Điểm trung bình</div>
+                <div className="font-mono text-3xl sm:text-4xl font-bold text-sky-700 tabular-nums mt-1.5">
                   {formatScore(summaryStats.avg)}
                 </div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-5">
-                <div className="text-xs font-medium text-slate-500">Điểm cao nhất</div>
-                <div className="font-mono text-3xl font-bold text-emerald-700 tabular-nums mt-1">
+              <div className="bg-gradient-to-br from-teal-50/80 via-white to-white border border-teal-200/80 rounded-2xl p-5 math-card-soft">
+                <div className="text-xs font-medium text-teal-800">Điểm cao nhất</div>
+                <div className="font-mono text-3xl sm:text-4xl font-bold text-teal-700 tabular-nums mt-1.5">
                   {formatScore(summaryStats.max)}
                 </div>
               </div>
             </div>
 
             {/* Filters Bar */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white border border-sky-100 rounded-2xl p-4 math-card-soft grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -1115,10 +1151,10 @@ export function AdminView({
                   if (file) handleProcessFile(file);
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
+                className={`border-2 border-dashed rounded-2xl p-9 text-center cursor-pointer transition-all duration-150 ${
                   isDragging
-                    ? 'border-sky-600 bg-sky-50'
-                    : 'border-slate-300 bg-slate-50 hover:border-sky-400 hover:bg-sky-50/40'
+                    ? 'border-sky-600 bg-sky-50 scale-[1.01]'
+                    : 'border-sky-200 bg-gradient-to-b from-sky-50/50 to-slate-50/50 hover:border-sky-400 hover:bg-sky-50/60'
                 }`}
               >
                 <input
@@ -1142,8 +1178,10 @@ export function AdminView({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    <FileUp className="w-8 h-8 mx-auto text-sky-600" />
+                  <div className="space-y-2.5">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-white border border-sky-200 shadow-xs flex items-center justify-center text-sky-600">
+                      <FileUp className="w-6 h-6" />
+                    </div>
                     <div className="text-sm font-semibold text-slate-900">
                       Kéo thả file Word (.docx) hoặc PDF (.pdf) vào đây hoặc bấm để chọn file
                     </div>

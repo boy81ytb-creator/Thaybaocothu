@@ -10,31 +10,94 @@ export function MathBrandMark({ size = 36 }: { size?: number }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className="shrink-0"
+      className="shrink-0 drop-shadow-[0_3px_8px_rgba(29,78,216,0.32)]"
     >
       <defs>
         <linearGradient id="tbctGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0284C7" />
-          <stop offset="100%" stopColor="#2563EB" />
+          <stop offset="0%" stopColor="#1D4ED8" />
+          <stop offset="52%" stopColor="#0284C7" />
+          <stop offset="100%" stopColor="#10B981" />
+        </linearGradient>
+        <linearGradient id="tbctArea" x1="12" y1="12" x2="29" y2="29" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE047" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#5EEAD4" stopOpacity="0.2" />
         </linearGradient>
       </defs>
       <rect width="40" height="40" rx="11" fill="url(#tbctGrad)" />
-      <path d="M10 29H30" stroke="#E0F2FE" strokeWidth="1.25" strokeOpacity="0.65" />
-      <path d="M13 10V30" stroke="#E0F2FE" strokeWidth="1.25" strokeOpacity="0.65" />
+      <rect
+        x="0.75"
+        y="0.75"
+        width="38.5"
+        height="38.5"
+        rx="10.25"
+        stroke="#FFFFFF"
+        strokeOpacity="0.32"
+        strokeWidth="1.5"
+      />
+      <path d="M9.5 29H30.5" stroke="#E0F2FE" strokeWidth="1.2" strokeOpacity="0.7" />
+      <path d="M12.5 9.5V30.5" stroke="#E0F2FE" strokeWidth="1.2" strokeOpacity="0.7" />
       <path
-        d="M13 29L13 22C16.5 16 20 14 23 19C25 22.2 27.5 18 29 13L29 29H13Z"
-        fill="#FFFFFF"
-        fillOpacity="0.22"
+        d="M12.5 29L12.5 22C16 15.8 19.8 13.8 22.8 18.8C24.8 22 27.4 17.8 29 12.5L29 29H12.5Z"
+        fill="url(#tbctArea)"
       />
       <path
-        d="M10.5 25C14 19 18 13.5 22.5 18.5C25.2 21.5 27.5 18 29.5 12"
+        d="M10 25.2C13.6 18.8 17.8 13.4 22.4 18.5C25.2 21.6 27.4 17.8 29.6 11.8"
         stroke="#FFFFFF"
-        strokeWidth="2.1"
+        strokeWidth="2.35"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="18.2" cy="16.2" r="2.3" fill="#FDE047" />
+      <circle cx="18.1" cy="16.1" r="2.7" fill="#FDE047" stroke="#1E3A8A" strokeWidth="0.95" />
+      <circle cx="29.4" cy="12.2" r="2.1" fill="#FB7185" stroke="#FFFFFF" strokeWidth="0.85" />
     </svg>
+  );
+}
+
+const GOOGLE_BRAND_COLORS = [
+  '#1A73E8', // Blue
+  '#EA4335', // Red
+  '#F59E0B', // Yellow-Amber
+  '#1A73E8', // Blue
+  '#1E8E3E', // Green
+  '#EA4335', // Red
+];
+
+interface ColorfulBrandNameProps {
+  text: string;
+  className?: string;
+}
+
+export function ColorfulBrandName({ text, className = '' }: ColorfulBrandNameProps) {
+  let colorIndex = 0;
+  return (
+    <span
+      className={`font-sans font-extrabold tracking-[-0.025em] ${className}`}
+      aria-label={text}
+    >
+      {Array.from(text).map((char, i) => {
+        if (char === ' ') {
+          return (
+            <span key={i} aria-hidden="true">
+              {' '}
+            </span>
+          );
+        }
+        if (char === '-' || char === '–') {
+          return (
+            <span key={i} aria-hidden="true" style={{ color: '#64748B' }}>
+              {char}
+            </span>
+          );
+        }
+        const color = GOOGLE_BRAND_COLORS[colorIndex % GOOGLE_BRAND_COLORS.length];
+        colorIndex += 1;
+        return (
+          <span key={i} aria-hidden="true" style={{ color }}>
+            {char}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

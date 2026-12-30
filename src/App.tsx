@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  SHOW_TRIAL_ENDED_NOTICE,
+  TRIAL_ENDED_MESSAGE,
+} from './config/sheetConfig';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminView } from './components/AdminView';
 import { ExamTakingView } from './components/ExamTakingView';
@@ -73,6 +77,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (SHOW_TRIAL_ENDED_NOTICE) return;
     void refreshExams();
   }, [refreshExams]);
 
@@ -265,6 +270,16 @@ export default function App() {
     setView('exam');
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
+
+  if (SHOW_TRIAL_ENDED_NOTICE) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50">
+        <p className="max-w-xl text-center text-lg sm:text-xl font-medium text-slate-900 leading-relaxed">
+          {TRIAL_ENDED_MESSAGE}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>

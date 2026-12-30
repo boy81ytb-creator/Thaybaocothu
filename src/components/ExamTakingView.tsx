@@ -18,6 +18,7 @@ import type {
 import { countAnsweredProgress, formatCountdown, formatScore } from '../utils/mathFormat';
 import { ColorfulBrandName, MathBrandMark } from './MathBrandMark';
 import { MathText } from './MathText';
+import { QuestionImages } from './QuestionImages';
 
 interface ExamTakingViewProps {
   exam: Exam;
@@ -325,21 +326,34 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                         <span className="text-sm font-bold text-sky-700 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
-                        <MathText
-                          content={q.content}
-                          className="text-slate-900 text-[15px] sm:text-base flex-1 min-w-0"
-                        />
+                        <div className="flex-1 min-w-0">
+                          <MathText
+                            content={q.content}
+                            className="text-slate-900 text-[15px] sm:text-base"
+                          />
+                          <QuestionImages
+                            images={q.images}
+                            altPrefix={`Hình minh họa Câu ${q.number}`}
+                          />
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {q.options.map((opt) => {
                           const isActive = chosen === opt.key;
                           return (
-                            <button
-                              key={opt.key}
-                              type="button"
+                            <div
+                              key={opt.id || opt.key}
+                              role="button"
+                              tabIndex={0}
                               onClick={() => handleSelectPart1(q.id, opt.key)}
-                              className={`w-full min-h-[48px] text-left px-3.5 py-2.5 rounded-xl border flex items-start gap-2.5 transition-all duration-150 ${
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleSelectPart1(q.id, opt.key);
+                                }
+                              }}
+                              className={`w-full min-h-[48px] text-left px-3.5 py-2.5 rounded-xl border flex items-start gap-2.5 transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 ${
                                 isActive
                                   ? 'bg-sky-50/90 border-sky-500 text-sky-950 shadow-[0_4px_12px_-6px_rgba(2,132,199,0.4)]'
                                   : 'bg-slate-50/40 border-slate-200 hover:border-sky-300 hover:bg-sky-50/30 text-slate-800'
@@ -354,12 +368,23 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                               >
                                 {opt.key}
                               </span>
-                              <MathText
-                                content={opt.text}
-                                inline
-                                className="text-sm sm:text-[15px] min-w-0 flex-1 pt-0.5"
-                              />
-                            </button>
+                              <div className="min-w-0 flex-1 pt-0.5">
+                                <MathText
+                                  content={opt.text}
+                                  inline
+                                  className="text-sm sm:text-[15px]"
+                                />
+                                {opt.images && opt.images.length > 0 && (
+                                  <div onClick={(e) => e.stopPropagation()}>
+                                    <QuestionImages
+                                      images={opt.images}
+                                      altPrefix={`Phương án ${opt.key}`}
+                                      compact
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
                           );
                         })}
                       </div>
@@ -395,10 +420,16 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                         <span className="text-sm font-bold text-sky-600 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
-                        <MathText
-                          content={q.content}
-                          className="text-slate-900 text-[15px] sm:text-base flex-1 min-w-0"
-                        />
+                        <div className="flex-1 min-w-0">
+                          <MathText
+                            content={q.content}
+                            className="text-slate-900 text-[15px] sm:text-base"
+                          />
+                          <QuestionImages
+                            images={q.images}
+                            altPrefix={`Hình minh họa Phần II Câu ${q.number}`}
+                          />
+                        </div>
                       </div>
 
                       <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden">
@@ -413,11 +444,20 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                                 <span className="text-sm font-bold text-slate-700 shrink-0 pt-0.5">
                                   {st.key})
                                 </span>
-                                <MathText
-                                  content={st.text}
-                                  inline
-                                  className="text-sm sm:text-[15px] text-slate-800 min-w-0 flex-1"
-                                />
+                                <div className="min-w-0 flex-1">
+                                  <MathText
+                                    content={st.text}
+                                    inline
+                                    className="text-sm sm:text-[15px] text-slate-800"
+                                  />
+                                  {st.images && st.images.length > 0 && (
+                                    <QuestionImages
+                                      images={st.images}
+                                      altPrefix={`Ý ${st.key})`}
+                                      compact
+                                    />
+                                  )}
+                                </div>
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
@@ -482,10 +522,16 @@ export function ExamTakingView({ exam, student, onSubmitExam }: ExamTakingViewPr
                         <span className="text-sm font-bold text-sky-600 whitespace-nowrap shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
-                        <MathText
-                          content={q.content}
-                          className="text-slate-900 text-[15px] sm:text-base flex-1 min-w-0"
-                        />
+                        <div className="flex-1 min-w-0">
+                          <MathText
+                            content={q.content}
+                            className="text-slate-900 text-[15px] sm:text-base"
+                          />
+                          <QuestionImages
+                            images={q.images}
+                            altPrefix={`Hình minh họa Phần III Câu ${q.number}`}
+                          />
+                        </div>
                       </div>
 
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 pt-1">

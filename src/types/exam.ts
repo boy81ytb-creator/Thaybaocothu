@@ -3,42 +3,53 @@ export type StatementKey = 'a' | 'b' | 'c' | 'd';
 export type ExamMode = 'fixed' | 'bank';
 
 export interface Part1Option {
+  id?: string;
   key: OptionKey;
   text: string;
+  images?: string[];
 }
 
 export interface Part1Question {
   id: string;
   number: number;
   content: string;
+  images?: string[];
   options: Part1Option[];
   correctAnswer: OptionKey | '';
+  correctOptionId?: string;
   warning?: boolean;
   warningReason?: string;
+  aiSuggested?: boolean;
 }
 
 export interface Part2Statement {
   key: StatementKey;
   text: string;
+  images?: string[];
   correct: boolean | null;
+  aiSuggested?: boolean;
 }
 
 export interface Part2Question {
   id: string;
   number: number;
   content: string;
+  images?: string[];
   statements: Part2Statement[];
   warning?: boolean;
   warningReason?: string;
+  aiSuggested?: boolean;
 }
 
 export interface Part3Question {
   id: string;
   number: number;
   content: string;
+  images?: string[];
   correctAnswer: string;
   warning?: boolean;
   warningReason?: string;
+  aiSuggested?: boolean;
 }
 
 export interface ScoringConfig {

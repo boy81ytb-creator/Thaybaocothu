@@ -4,8 +4,11 @@ import {
   BarChart3,
   CheckCircle2,
   Edit3,
+  Eye,
+  EyeOff,
   FileUp,
   Home,
+  KeyRound,
   Loader2,
   LogOut,
   Megaphone,
@@ -39,8 +42,13 @@ import type {
   SubmissionRecord,
   WrongQuestionStat,
 } from '../types/exam';
+import {
+  checkGeminiAvailability,
+  getSavedGeminiApiKey,
+  setSavedGeminiApiKey,
+} from '../services/geminiService';
 import { parseDocxFile } from '../utils/docxParser';
-import { parsePdfFile } from '../utils/pdfParser';
+import { parsePdfWithVisionAndCrop } from '../utils/pdfVisionParser';
 import { formatScore } from '../utils/mathFormat';
 import { AdminAnnouncementsTab } from './AdminAnnouncementsTab';
 import { ExamEditor } from './ExamEditor';
@@ -104,9 +112,18 @@ export function AdminView({
   const [isDragging, setIsDragging] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [parsingType, setParsingType] = useState<'docx' | 'pdf'>('docx');
+  const [parseProgress, setParseProgress] = useState('');
   const [parseError, setParseError] = useState('');
   const [parseNote, setParseNote] = useState('');
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
+  const [specialOrangeWarning, setSpecialOrangeWarning] = useState('');
+  const [parsedPdfPages, setParsedPdfPages] = useState<string[]>([]);
+
+  // Gemini API Key settings (stored in localStorage for external static deploys)
+  const [geminiKeyInput, setGeminiKeyInput] = useState(() => getSavedGeminiApiKey());
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [geminiServerKeyActive, setGeminiServerKeyActive] = useState(false);
+  const [geminiKeySavedNotice, setGeminiKeySavedNotice] = useState('');
 
   const [parsedExams, setParsedExams] = useState<Exam[]>([]);
   const [activePreviewIdx, setActivePreviewIdx] = useState(0);
@@ -147,6 +164,9 @@ export function AdminView({
       }
     };
     void syncLatest();
+    void checkGeminiAvailability().then((status) => {
+      if (!cancelled) setGeminiServerKeyActive(status.hasServerKey);
+    });
     return () => {
       cancelled = true;
     };
@@ -264,6 +284,9 @@ export function AdminView({
     setParseError('');
     setParseNote('');
     setParseWarnings([]);
+    setSpecialOrangeWarning('');
+    setParseProgress('');
+    setParsedPdfPages([]);
     setSaveMessage(null);
 
     const lowerName = file.name.toLowerCase();
@@ -285,13 +308,18 @@ export function AdminView({
         scoring: { ...configScoring },
         bankConfig: configMode === 'bank' ? { ...bankCounts } : undefined,
       };
-      const res = isPdf ? await parsePdfFile(file, opts) : await parseDocxFile(file, opts);
+      const res = isPdf
+        ? await parsePdfWithVisionAndCrop(file, opts, (msg) => setParseProgress(msg))
+        : await parseDocxFile(file, opts);
       setParsedExams(res.exams);
+      setParsedPdfPages(res.pdfPages || []);
       setActivePreviewIdx(0);
       setParseWarnings(res.warnings || []);
+      setSpecialOrangeWarning(res.specialWarning || '');
+      const aiTag = isPdf ? (res.usedAiVision ? ' (AI Vision)' : ' (Chế độ cơ bản)') : '';
       setParseNote(
-        `Đã đọc thành công ${res.exams.length} đề từ file ${isPdf ? 'PDF' : 'Word'} "${file.name}"` +
-          (res.imageCount > 0 ? ` (đã nén ${res.imageCount} hình ảnh minh họa).` : '.')
+        `Đã đọc thành công ${res.exams.length} đề từ file ${isPdf ? 'PDF' : 'Word'}${aiTag} "${file.name}"` +
+          (res.imageCount > 0 ? ` (đã cắt/nén ${res.imageCount} hình vẽ & đồ thị).` : '.')
       );
     } catch (err) {
       setParseError(
@@ -300,8 +328,10 @@ export function AdminView({
           : `Không thể đọc file ${isPdf ? '.pdf' : '.docx'}. Vui lòng thử lại.`
       );
       setParsedExams([]);
+      setParsedPdfPages([]);
     } finally {
       setParsing(false);
+      setParseProgress('');
     }
   };
 
@@ -336,6 +366,7 @@ export function AdminView({
         text: `Đã lưu vĩnh viễn thành công ${successCount} đề lên Google Sheet!`,
       });
       setParsedExams([]);
+      setParsedPdfPages([]);
     } else {
       setSaveMessage({
         type: 'err',
@@ -906,13 +937,88 @@ export function AdminView({
 
             {/* Configuration + Dropzone */}
             <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
-              <div>
-                <h1 className="text-xl font-bold text-slate-900">
-                  Tải đề từ file Word (.docx) hoặc PDF (.pdf)
-                </h1>
-                <p className="text-sm text-slate-500 mt-1">
-                  Hệ thống tự động tách mã đề, 3 phần I/II/III, đọc gạch chân đáp án đúng (cả Word và PDF văn bản) và cho phép xem trước, chỉnh sửa trước khi lưu.
+              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-bold text-slate-900">
+                    Tải đề từ file Word (.docx) hoặc PDF (.pdf)
+                  </h1>
+                  <p className="text-sm text-slate-500 mt-1">
+                    Hỗ trợ đọc AI Vision cho PDF (công thức LaTeX, bảng số liệu HTML, tự động cắt đồ thị & bảng biến thiên), đọc nâng cao Word (.docx), nhập nhanh khóa đáp án và cắt ảnh trực tiếp.
+                  </p>
+                </div>
+              </div>
+
+              {/* Gemini API Key Settings Card */}
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/55 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-indigo-950">
+                    <KeyRound className="w-4 h-4 text-indigo-600" />
+                    <span>Cài đặt Gemini API Key (đọc PDF AI Vision & gợi ý đáp án)</span>
+                  </div>
+                  <span className="text-xs font-medium text-indigo-700">
+                    {geminiServerKeyActive
+                      ? 'Máy chủ đã có sẵn Key'
+                      : geminiKeyInput.trim()
+                        ? 'Đang dùng Key lưu trên trình duyệt'
+                        : 'Chưa có Key'}
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type={showGeminiKey ? 'text' : 'password'}
+                      value={geminiKeyInput}
+                      onChange={(e) => setGeminiKeyInput(e.target.value)}
+                      placeholder="Nhập Gemini API Key của Thầy/Cô (lưu cục bộ trên trình duyệt này)..."
+                      className="w-full h-9 pl-3 pr-9 rounded-lg border border-indigo-200 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowGeminiKey((v) => !v)}
+                      aria-label="Hiện/ẩn key"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSavedGeminiApiKey(geminiKeyInput);
+                        setGeminiKeySavedNotice(
+                          geminiKeyInput.trim()
+                            ? 'Đã lưu Gemini API Key trên trình duyệt này.'
+                            : 'Đã xóa Key cục bộ.'
+                        );
+                        window.setTimeout(() => setGeminiKeySavedNotice(''), 2800);
+                      }}
+                      className="px-3.5 h-9 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                    >
+                      Lưu Key
+                    </button>
+                    {geminiKeyInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGeminiKeyInput('');
+                          setSavedGeminiApiKey('');
+                          setGeminiKeySavedNotice('Đã xóa Key khỏi trình duyệt.');
+                          window.setTimeout(() => setGeminiKeySavedNotice(''), 2500);
+                        }}
+                        className="px-3 h-9 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-xs font-medium text-indigo-800"
+                      >
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[11px] text-indigo-800/80">
+                  Ưu tiên sử dụng khóa hệ thống (<code className="font-mono">GEMINI_API_KEY</code>) nếu có. Key nhập tại đây chỉ lưu trong trình duyệt (<code className="font-mono">localStorage</code>) để đảm bảo đọc PDF thông minh hoạt động ngay cả khi deploy ra web ngoài.
                 </p>
+                {geminiKeySavedNotice && (
+                  <p className="text-xs font-semibold text-emerald-700">{geminiKeySavedNotice}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1151,9 +1257,10 @@ export function AdminView({
                   <div className="space-y-2 text-sky-600">
                     <Loader2 className="w-8 h-8 mx-auto animate-spin" />
                     <div className="text-sm font-semibold">
-                      {parsingType === 'pdf'
-                        ? 'Đang đọc PDF (nhận diện gạch chân, biểu đồ, bảng biến thiên & bảng số liệu)...'
-                        : 'Đang giải nén & đọc file Word...'}
+                      {parseProgress ||
+                        (parsingType === 'pdf'
+                          ? 'Đang xử lý PDF (render ảnh nét cao, AI Vision & tự động cắt đồ thị)...'
+                          : 'Đang giải nén & đọc file Word...')}
                     </div>
                   </div>
                 ) : (
@@ -1190,6 +1297,13 @@ export function AdminView({
                 </div>
               )}
 
+              {specialOrangeWarning && (
+                <div className="rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-3.5 text-sm text-orange-950 flex items-start gap-2.5">
+                  <AlertTriangle className="w-5 h-5 shrink-0 text-orange-600 mt-0.5" />
+                  <span className="font-medium leading-relaxed">{specialOrangeWarning}</span>
+                </div>
+              )}
+
               {parseWarnings.length > 0 && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-900 space-y-1">
                   <div className="flex items-center gap-1.5 font-semibold">
@@ -1221,7 +1335,11 @@ export function AdminView({
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setParsedExams([])}
+                      onClick={() => {
+                        setParsedExams([]);
+                        setParsedPdfPages([]);
+                        setSpecialOrangeWarning('');
+                      }}
                       className="px-3.5 h-10 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                       Hủy bản nháp
@@ -1268,6 +1386,7 @@ export function AdminView({
 
                 <ExamEditor
                   exam={activeParsedExam}
+                  pdfPages={parsedPdfPages}
                   onChange={(updated) => {
                     setParsedExams((prev) =>
                       prev.map((item, i) => (i === activePreviewIdx ? updated : item))

@@ -9,6 +9,7 @@ import {
   saveLocalAnnouncements,
   sortAnnouncements,
 } from './announcementStorage';
+import { ensureExamUnderSizeLimit } from '../utils/imageCompress';
 
 const ANNOUNCEMENT_ID_PREFIX = '__ann_';
 const ANNOUNCEMENT_GRADE_TAG = '__THONG_BAO__';
@@ -919,8 +920,21 @@ export async function submitExamResultToSheet(
 export async function saveExamToSheet(
   pass: string,
   exam: Exam
-): Promise<{ ok: boolean; message?: string }> {
+): Promise<{ ok: boolean; message?: string; compressed?: boolean }> {
   try {
+    const preparedBase: Exam = {
+      ...exam,
+      isSample: false,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Guard against Google Apps Script ~600KB body truncation:
+    // automatically compress embedded images slightly if total payload exceeds 520KB.
+    const { exam: safeExam, compressed } = await ensureExamUnderSizeLimit(
+      preparedBase,
+      520 * 1024
+    );
+
     const res = await fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
       headers: {
@@ -929,11 +943,7 @@ export async function saveExamToSheet(
       body: JSON.stringify({
         action: 'save_exam',
         pass: pass.trim(),
-        exam: {
-          ...exam,
-          isSample: false,
-          updatedAt: new Date().toISOString(),
-        },
+        exam: safeExam,
       }),
       redirect: 'follow',
     });
@@ -954,7 +964,7 @@ export async function saveExamToSheet(
       }
     }
 
-    return { ok: true };
+    return { ok: true, compressed };
   } catch (err) {
     return {
       ok: false,

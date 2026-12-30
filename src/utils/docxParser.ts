@@ -13,6 +13,17 @@ import type {
   StatementKey,
 } from '../types/exam';
 import { generateUid } from './mathFormat';
+import { compressBlobToDataUrl } from './imageCompress';
+import {
+  extractInlineImagesFromHtml,
+  mentionsFigureKeyword,
+  normalizeOptionMarkerText,
+} from './textNormalize';
+import {
+  parsePart1AnswerKey,
+  parsePart2AnswerKey,
+  parsePart3AnswerKey,
+} from './answerKeyParser';
 
 export interface ParseDocxOptions {
   grade: string;
@@ -26,6 +37,10 @@ export interface ParseDocxResult {
   exams: Exam[];
   warnings: string[];
   imageCount: number;
+  hasMathTypeOrWmfWarning?: boolean;
+  specialWarning?: string;
+  pdfPages?: string[];
+  usedAiVision?: boolean;
 }
 
 const U_START = '[[U]]';
@@ -99,7 +114,6 @@ const MATH_SYMBOL_MAP: Record<string, string> = {
   '−': '-',
   '–': '-',
   '∖': '\\setminus ',
-  '\\': '\\setminus ',
   '¬': '\\neg ',
   '∧': '\\land ',
   '∨': '\\lor ',
@@ -182,23 +196,113 @@ function convertMathTextToLatex(raw: string): string {
 }
 
 /**
- * Check explicit <w:u> inside an <w:rPr> element.
- * Returns:
- *   true  -> explicitly underlined (<w:u/> or <w:u w:val="single|double|..."/>)
- *   false -> explicitly NOT underlined (<w:u w:val="none"/>)
- *   null  -> not specified (inherit from style/parent)
+ * Detect whether a hex color attribute represents red answer highlighting (e.g., FF0000, C00000, E53935).
+ */
+function isRedHexColor(raw: string | null): boolean {
+  if (!raw) return false;
+  let hex = raw.replace('#', '').trim().toUpperCase();
+  if (hex === 'AUTO' || hex === '000000' || hex === 'FFFFFF' || hex === '000' || hex === 'FFF') {
+    return false;
+  }
+  if (/^[0-9A-F]{3}$/.test(hex)) {
+    hex = hex
+      .split('')
+      .map((ch) => ch + ch)
+      .join('');
+  }
+  if (!/^[0-9A-F]{6}$/.test(hex)) return false;
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return r >= 150 && g <= 95 && b <= 95 && r - Math.max(g, b) >= 70;
+}
+
+function getExplicitRedColorFromRPr(rPr: Element | null): boolean | null {
+  if (!rPr) return null;
+  const cEl = findDirectChild(rPr, 'color');
+  if (!cEl) return null;
+  const val = getAttr(cEl, ['w:val', 'val']);
+  if (!val) return null;
+  return isRedHexColor(val);
+}
+
+function isHighlightMarked(rPr: Element | null): boolean {
+  if (!rPr) return false;
+  const hEl = findDirectChild(rPr, 'highlight');
+  if (hEl) {
+    const val = (getAttr(hEl, ['w:val', 'val']) || '').trim().toLowerCase();
+    if (
+      val &&
+      val !== 'none' &&
+      val !== 'white' &&
+      val !== 'black' &&
+      [
+        'yellow',
+        'green',
+        'cyan',
+        'red',
+        'magenta',
+        'darkyellow',
+        'blue',
+        'darkred',
+        'darkgreen',
+        'darkcyan',
+        'darkmagenta',
+      ].includes(val)
+    ) {
+      return true;
+    }
+  }
+  const shdEl = findDirectChild(rPr, 'shd');
+  if (shdEl) {
+    const fill = (getAttr(shdEl, ['w:fill', 'fill']) || '').replace('#', '').trim().toUpperCase();
+    if (
+      fill &&
+      fill !== 'AUTO' &&
+      fill !== 'FFFFFF' &&
+      fill !== 'FFF' &&
+      fill !== '000000' &&
+      fill !== '000' &&
+      fill !== 'NONE' &&
+      fill !== 'CLEAR'
+    ) {
+      if (/^[0-9A-F]{6}$/.test(fill)) {
+        const r = parseInt(fill.slice(0, 2), 16);
+        const g = parseInt(fill.slice(2, 4), 16);
+        const b = parseInt(fill.slice(4, 6), 16);
+        // Ignore very pale neutral grays (e.g. F2F2F2, EFEFEF)
+        const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+        const isBrightTint = maxDiff >= 25 && Math.max(r, g, b) >= 160;
+        if (isBrightTint) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Check explicit <w:u>, red text color (<w:color>), or highlight/shading (<w:highlight>/<w:shd>) inside <w:rPr>.
  */
 function getExplicitUnderlineFromRPr(rPr: Element | null): boolean | null {
   if (!rPr) return null;
   const uEl = findDirectChild(rPr, 'u');
-  if (!uEl) return null;
-  const val = getAttr(uEl, ['w:val', 'val']);
-  if (val && val.trim().toLowerCase() === 'none') return false;
-  return true;
+  if (uEl) {
+    const val = getAttr(uEl, ['w:val', 'val']);
+    if (val && val.trim().toLowerCase() === 'none') {
+      const red = getExplicitRedColorFromRPr(rPr);
+      if (red === true || isHighlightMarked(rPr)) return true;
+      return false;
+    }
+    return true;
+  }
+  const red = getExplicitRedColorFromRPr(rPr);
+  if (red === true) return true;
+  if (isHighlightMarked(rPr)) return true;
+  return null;
 }
 
 /**
- * Parse word/styles.xml to know which character/paragraph styles apply underline.
+ * Parse word/styles.xml to know which character/paragraph styles apply underline or red highlight.
  */
 async function buildStyleUnderlineMap(zip: JSZip): Promise<Record<string, boolean>> {
   const map: Record<string, boolean> = {};
@@ -566,51 +670,7 @@ async function compressImageBlobToBase64(blob: Blob, ext: string): Promise<strin
   if (lowerExt === 'wmf' || lowerExt === 'emf') {
     return '';
   }
-
-  return new Promise((resolve) => {
-    const objectUrl = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const maxWidth = 700;
-        let targetW = img.naturalWidth || img.width || 400;
-        let targetH = img.naturalHeight || img.height || 300;
-        if (targetW > maxWidth) {
-          const ratio = maxWidth / targetW;
-          targetW = Math.round(targetW * ratio);
-          targetH = Math.round(targetH * ratio);
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          URL.revokeObjectURL(objectUrl);
-          resolve('');
-          return;
-        }
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, targetW, targetH);
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-        URL.revokeObjectURL(objectUrl);
-        resolve(dataUrl);
-      } catch {
-        URL.revokeObjectURL(objectUrl);
-        resolve('');
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-      reader.onerror = () => resolve('');
-      reader.readAsDataURL(blob);
-    };
-    img.src = objectUrl;
-  });
+  return compressBlobToDataUrl(blob, 650, 0.75);
 }
 
 function getImageMime(ext: string): string {
@@ -635,6 +695,7 @@ async function buildMediaMap(zip: JSZip): Promise<{
   relsMap: Record<string, string>;
   mediaDataUrls: Record<string, string>;
   imageCount: number;
+  hasMathTypeOrWmf: boolean;
 }> {
   const relsMap: Record<string, string> = {};
   const relsFile = zip.file('word/_rels/document.xml.rels');
@@ -654,13 +715,27 @@ async function buildMediaMap(zip: JSZip): Promise<{
 
   const mediaDataUrls: Record<string, string> = {};
   let imageCount = 0;
+  let hasMathTypeOrWmf = false;
 
-  const mediaPaths = Object.keys(zip.files).filter(
-    (name) => /^word\/media\//i.test(name) && !zip.files[name].dir
-  );
+  // Detect WMF/EMF graphics, MathType OLE embeddings, AND native Word charts
+  const allZipPaths = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
+  for (const p of allZipPaths) {
+    if (/^word\/media\/.*\.(wmf|emf)$/i.test(p)) {
+      hasMathTypeOrWmf = true;
+    }
+    if (/^word\/embeddings\/oleObject.*\.bin$/i.test(p)) {
+      hasMathTypeOrWmf = true;
+    }
+    if (/^word\/charts\/chart\d+\.xml$/i.test(p)) {
+      hasMathTypeOrWmf = true;
+    }
+  }
+
+  const mediaPaths = allZipPaths.filter((name) => /^word\/media\//i.test(name));
 
   for (const path of mediaPaths) {
     const ext = path.split('.').pop() || 'png';
+    if (/^(wmf|emf)$/i.test(ext)) continue;
     const file = zip.file(path);
     if (!file) continue;
     const rawBlob = await file.async('blob');
@@ -672,19 +747,40 @@ async function buildMediaMap(zip: JSZip): Promise<{
     }
   }
 
-  return { relsMap, mediaDataUrls, imageCount };
+  return { relsMap, mediaDataUrls, imageCount, hasMathTypeOrWmf };
 }
 
+/**
+ * Extract image relationship IDs inside drawing/pict/object while deduplicating
+ * <mc:AlternateContent> (only pick <mc:Choice> if present, otherwise <mc:Fallback>).
+ */
 function extractImageRelIds(el: Element): string[] {
   const ids: string[] = [];
+  const seen = new Set<string>();
+  const addId = (rId: string | null) => {
+    if (rId && !seen.has(rId)) {
+      seen.add(rId);
+      ids.push(rId);
+    }
+  };
+
   const walker = (node: Element) => {
     const tag = getLocalName(node);
+    if (tag === 'AlternateContent') {
+      const choice = findDirectChild(node, 'Choice');
+      const fallback = findDirectChild(node, 'Fallback');
+      const choiceIds = choice ? extractImageRelIds(choice) : [];
+      if (choiceIds.length > 0) {
+        choiceIds.forEach(addId);
+      } else if (fallback) {
+        extractImageRelIds(fallback).forEach(addId);
+      }
+      return;
+    }
     if (tag === 'blip') {
-      const rId = getAttr(node, ['r:embed', 'embed', 'r:link', 'link']);
-      if (rId) ids.push(rId);
+      addId(getAttr(node, ['r:embed', 'embed', 'r:link', 'link']));
     } else if (tag === 'imagedata') {
-      const rId = getAttr(node, ['r:id', 'id']);
-      if (rId) ids.push(rId);
+      addId(getAttr(node, ['r:id', 'id']));
     }
     for (let i = 0; i < node.childNodes.length; i += 1) {
       const c = node.childNodes[i];
@@ -750,6 +846,17 @@ function extractParagraphMarkedText(
       return;
     }
 
+    if (tag === 'AlternateContent') {
+      const choice = findDirectChild(el, 'Choice');
+      const fallback = findDirectChild(el, 'Fallback');
+      const beforeCount = segments.length;
+      if (choice) walkNode(choice, inheritedUnderline);
+      if (segments.length === beforeCount && fallback) {
+        walkNode(fallback, inheritedUnderline);
+      }
+      return;
+    }
+
     if (tag === 'drawing' || tag === 'pict' || tag === 'object') {
       const rIds = extractImageRelIds(el);
       for (const rId of rIds) {
@@ -791,6 +898,21 @@ function extractParagraphMarkedText(
         } else if (cTag === 'oMath' || cTag === 'oMathPara') {
           const { text, underlined } = formatOmmlAsLatex(cEl, styleUnderlineMap);
           if (text) pushSeg(text, u || underlined);
+        } else if (cTag === 'AlternateContent') {
+          const choice = findDirectChild(cEl, 'Choice');
+          const fallback = findDirectChild(cEl, 'Fallback');
+          const targetBranch = choice || fallback;
+          const rIds = targetBranch ? extractImageRelIds(targetBranch) : [];
+          if (rIds.length === 0 && choice && fallback) {
+            extractImageRelIds(fallback).forEach((id) => rIds.push(id));
+          }
+          for (const rId of rIds) {
+            const mediaPath = relsMap[rId];
+            const dataUrl = mediaPath ? mediaDataUrls[mediaPath] : '';
+            if (dataUrl) {
+              pushSeg(`\n<img src="${dataUrl}" alt="Hình minh họa" />\n`, false, true);
+            }
+          }
         } else if (cTag === 'sym') {
           const ch = getAttr(cEl, ['w:char', 'char']);
           if (ch) {
@@ -890,9 +1012,37 @@ function extractTableCellsMarked(
   const allCellTexts: string[] = [];
   const rowsHtml: string[] = [];
 
-  for (const tr of rows) {
+  // Recursively collect all paragraphs (including inside <w:sdt>, <mc:AlternateContent>, etc.)
+  const collectCellContent = (container: Element, lines: string[]) => {
+    for (let i = 0; i < container.childNodes.length; i += 1) {
+      const child = container.childNodes[i];
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const cEl = child as Element;
+      const tag = getLocalName(cEl);
+      if (tag === 'tcPr') continue;
+      if (tag === 'p') {
+        const text = extractParagraphMarkedText(cEl, relsMap, mediaDataUrls, styleUnderlineMap).trim();
+        if (text) lines.push(text);
+      } else if (tag === 'tbl') {
+        const nested = extractTableCellsMarked(cEl, relsMap, mediaDataUrls, styleUnderlineMap);
+        if (nested.html) lines.push(nested.html);
+      } else if (tag === 'AlternateContent') {
+        const choice = findDirectChild(cEl, 'Choice');
+        const fallback = findDirectChild(cEl, 'Fallback');
+        const before = lines.length;
+        if (choice) collectCellContent(choice, lines);
+        if (lines.length === before && fallback) collectCellContent(fallback, lines);
+      } else {
+        collectCellContent(cEl, lines);
+      }
+    }
+  };
+
+  for (let rIdx = 0; rIdx < rows.length; rIdx += 1) {
+    const tr = rows[rIdx];
     const tcs = findDirectChildren(tr, 'tc');
     const cellsHtml: string[] = [];
+    const cellTag = rIdx === 0 ? 'th' : 'td';
 
     for (const tc of tcs) {
       const tcPr = findDirectChild(tc, 'tcPr');
@@ -900,23 +1050,18 @@ function extractTableCellsMarked(
       const colspan = gridSpanVal ? parseInt(gridSpanVal, 10) : 1;
 
       const cellLines: string[] = [];
-      for (let i = 0; i < tc.childNodes.length; i += 1) {
-        const child = tc.childNodes[i];
-        if (child.nodeType !== Node.ELEMENT_NODE) continue;
-        const cEl = child as Element;
-        const tag = getLocalName(cEl);
-        if (tag === 'p') {
-          const text = extractParagraphMarkedText(cEl, relsMap, mediaDataUrls, styleUnderlineMap).trim();
-          if (text) cellLines.push(text);
-        }
-      }
+      collectCellContent(tc, cellLines);
 
       const joinedMarked = cellLines.join(' ').trim();
       if (joinedMarked) allCellTexts.push(joinedMarked);
 
-      const escapedLines = cellLines.map((l) => escapeCellHtml(stripUnderlineMarkers(l)));
+      const escapedLines = cellLines.map((l) => {
+        const cleaned = stripUnderlineMarkers(l);
+        if (/^<table\b/i.test(cleaned.trim())) return cleaned;
+        return escapeCellHtml(cleaned);
+      });
       const spanAttr = colspan > 1 ? ` colspan="${colspan}"` : '';
-      cellsHtml.push(`<td${spanAttr}>${escapedLines.join('<br />')}</td>`);
+      cellsHtml.push(`<${cellTag}${spanAttr}>${escapedLines.join('<br />')}</${cellTag}>`);
     }
 
     if (cellsHtml.length > 0) {
@@ -1011,11 +1156,11 @@ function parsePart1OptionSegments(markedLine: string): Array<{
   rawBody: string;
   startIndex: number;
 }> {
-  // Normalize non-breaking spaces to regular spaces for reliable boundary matching
-  const normalized = markedLine.replace(/\u00A0/g, ' ');
+  // Normalize lookalike Greek/Cyrillic chars & dashes BEFORE splitting options
+  const normalized = normalizeOptionMarkerText(markedLine);
 
   const markerRegex =
-    /(?:^|\t|\s{2,}|(?<=\[\[\/U\]\]\s*))((?:\[\[U\]\])?\s*([A-D])\s*(?:\[\[\/U\]\])?\s*[\.\)](?:\[\[\/U\]\])?)/g;
+    /(?:^|\t|\s{2,}|(?<=\[\[\/U\]\]\s*))((?:\[\[U\]\])?\s*([A-D])\s*(?:\[\[\/U\]\])?\s*[\.\)](?:\[\[\/U\]\])?)(?=\s|$|\$|\[\[|<|[\d\-\(\\]|\\)/g;
 
   const matches: Array<{
     start: number;
@@ -1053,7 +1198,7 @@ function parsePart1OptionSegments(markedLine: string): Array<{
       for (let k = startIdx + 1; k < orderedKeys.length; k += 1) {
         const nextKey = orderedKeys[k];
         const nextRe = new RegExp(
-          `(?:\\s+|(?<=\\[\\[\\/U\\]\\]))((?:\\[\\[U\\]\\])?\\s*${nextKey}\\s*(?:\\[\\[\\/U\\]\\])?\\s*[\\.\\)](?:\\[\\[\\/U\\]\\])?)`
+          `(?:\\s+|(?<=\\[\\[\\/U\\]\\]))((?:\\[\\[U\\]\\])?\\s*(?<![A-Za-zÀ-ỹ])${nextKey}\\s*(?:\\[\\[\\/U\\]\\])?\\s*[\\.\\)](?:\\[\\[\\/U\\]\\])?)(?=\\s|$|\\$|\\[\\[|<|[\\d\\-\\(\\\\]|\\\\)`
         );
         const slice = normalized.slice(searchFrom);
         const nm = nextRe.exec(slice);
@@ -1105,10 +1250,10 @@ function parsePart2StatementSegments(markedLine: string): Array<{
   rawBody: string;
   startIndex: number;
 }> {
-  const normalized = markedLine.replace(/\u00A0/g, ' ');
+  const normalized = normalizeOptionMarkerText(markedLine);
 
   const markerRegex =
-    /(?:^|\t|\s{2,}|(?<=\[\[\/U\]\]\s*))((?:\[\[U\]\])?\s*([a-dA-D])\s*(?:\[\[\/U\]\])?\s*[\)\.](?:\[\[\/U\]\])?)/g;
+    /(?:^|\t|\s{2,}|(?<=\[\[\/U\]\]\s*))((?:\[\[U\]\])?\s*([a-dA-D])\s*(?:\[\[\/U\]\])?\s*[\)\.](?:\[\[\/U\]\])?)(?=\s|$|\$|\[\[|<|[\d\-\(\\]|\\)/g;
 
   const matches: Array<{
     start: number;
@@ -1146,7 +1291,7 @@ function parsePart2StatementSegments(markedLine: string): Array<{
         const nextKey = orderedKeys[k];
         const upperKey = nextKey.toUpperCase();
         const nextRe = new RegExp(
-          `(?:\\s+|(?<=\\[\\[\\/U\\]\\]))((?:\\[\\[U\\]\\])?\\s*[${nextKey}${upperKey}]\\s*(?:\\[\\[\\/U\\]\\])?\\s*[\\)\\.](?:\\[\\[\\/U\\]\\])?)`
+          `(?:\\s+|(?<=\\[\\[\\/U\\]\\]))((?:\\[\\[U\\]\\])?\\s*(?<![A-Za-zÀ-ỹ])[${nextKey}${upperKey}]\\s*(?:\\[\\[\\/U\\]\\])?\\s*[\\)\\.](?:\\[\\[\\/U\\]\\])?)(?=\\s|$|\\$|\\[\\[|<|[\\d\\-\\(\\\\]|\\\\)`
         );
         const slice = normalized.slice(searchFrom);
         const nm = nextRe.exec(slice);
@@ -1274,18 +1419,44 @@ function parsePart1Question(rawBlocks: BlockItem[], number: number): Part1Questi
   const orderedKeys: OptionKey[] = ['A', 'B', 'C', 'D'];
   const options: Part1Option[] = [];
   let correctAnswer: OptionKey | '' = '';
+  let correctOptionId = '';
+  const qId = generateUid('p1');
 
   for (const key of orderedKeys) {
     const entry = optionsMap[key];
     if (entry) {
-      options.push({ key, text: stripUnderlineMarkers(entry.text).trim() });
+      const optId = `${qId}_opt_${key}`;
+      const { cleanHtml, images: optImgs } = extractInlineImagesFromHtml(
+        stripUnderlineMarkers(entry.text).trim()
+      );
+      options.push({
+        id: optId,
+        key,
+        text: cleanHtml,
+        images: optImgs.length > 0 ? optImgs : undefined,
+      });
       if (entry.isCorrect && !correctAnswer) {
         correctAnswer = key;
+        correctOptionId = optId;
       }
     }
   }
 
-  const content = stripUnderlineMarkers(stemParts.join('\n')).trim();
+  const rawStem = stripUnderlineMarkers(stemParts.join('\n')).trim();
+  const { cleanHtml: content, images: stemImgs } = extractInlineImagesFromHtml(rawStem);
+
+  // If a stem image got stranded as an image-only tail inside one option (not picture-choice options),
+  // move it back up to the question stem so the chart/BBT appears above the choices.
+  const optionsWithImgs = options.filter((o) => o.images && o.images.length > 0);
+  if (optionsWithImgs.length === 1) {
+    const loneOpt = optionsWithImgs[0];
+    if (loneOpt.text.trim().length > 0 && loneOpt.images && loneOpt.images.length > 0) {
+      if (mentionsFigureKeyword(content) && stemImgs.length === 0) {
+        stemImgs.push(...loneOpt.images);
+        loneOpt.images = undefined;
+      }
+    }
+  }
   let warning = false;
   let warningReason = '';
 
@@ -1294,18 +1465,20 @@ function parsePart1Question(rawBlocks: BlockItem[], number: number): Part1Questi
     warningReason = `Chỉ đọc được ${options.length}/4 phương án`;
   } else if (!correctAnswer) {
     warning = true;
-    warningReason = 'Chưa nhận diện được đáp án đúng (chưa gạch chân)';
+    warningReason = 'Chưa chọn đáp án';
   }
 
   return {
-    id: generateUid('p1'),
+    id: qId,
     number,
     content,
+    images: stemImgs.length > 0 ? stemImgs : undefined,
     options:
       options.length > 0
         ? options
-        : orderedKeys.map((key) => ({ key, text: '' })),
+        : orderedKeys.map((key) => ({ id: `${qId}_opt_${key}`, key, text: '' })),
     correctAnswer,
+    correctOptionId: correctOptionId || undefined,
     warning,
     warningReason,
   };
@@ -1368,32 +1541,43 @@ function parsePart2Question(rawBlocks: BlockItem[], number: number): Part2Questi
   }
 
   const orderedKeys: StatementKey[] = ['a', 'b', 'c', 'd'];
+  const anyMarkedTrue = orderedKeys.some((k) => stmtMap[k]?.correct === true);
   const statements: Part2Statement[] = orderedKeys.map((key) => {
     const entry = stmtMap[key];
+    const { cleanHtml, images: stImgs } = extractInlineImagesFromHtml(
+      entry ? stripUnderlineMarkers(entry.text).trim() : ''
+    );
     return {
       key,
-      text: entry ? stripUnderlineMarkers(entry.text).trim() : '',
-      correct: entry ? entry.correct : false,
+      text: cleanHtml,
+      images: stImgs.length > 0 ? stImgs : undefined,
+      // If NO statement in the question had underline/red mark, leave as null (unanswered)
+      // instead of silently marking all 4 false!
+      correct: entry ? (anyMarkedTrue ? entry.correct : null) : null,
     };
   });
 
   const missingCount = orderedKeys.filter((k) => !stmtMap[k]).length;
-  const anyTrue = statements.some((s) => s.correct === true);
   let warning = false;
   let warningReason = '';
 
   if (missingCount > 0) {
     warning = true;
     warningReason = `Chỉ đọc được ${4 - missingCount}/4 ý Đúng/Sai`;
-  } else if (!anyTrue) {
+  } else if (!anyMarkedTrue) {
     warning = true;
-    warningReason = 'Chưa thấy ý nào gạch chân (tất cả đang đặt là Sai — kiểm tra lại nếu cần)';
+    warningReason = 'Chưa chọn đáp án';
   }
+
+  const { cleanHtml: content, images: stemImgs } = extractInlineImagesFromHtml(
+    stripUnderlineMarkers(stemParts.join('\n')).trim()
+  );
 
   return {
     id: generateUid('p2'),
     number,
-    content: stripUnderlineMarkers(stemParts.join('\n')).trim(),
+    content,
+    images: stemImgs.length > 0 ? stemImgs : undefined,
     statements,
     warning,
     warningReason,
@@ -1479,14 +1663,17 @@ function parsePart3Question(blocks: BlockItem[], number: number): Part3Question 
     if (cleaned) stemParts.push(cleaned);
   }
 
-  const content = stripUnderlineMarkers(stemParts.join('\n')).trim();
+  const { cleanHtml: content, images: stemImgs } = extractInlineImagesFromHtml(
+    stripUnderlineMarkers(stemParts.join('\n')).trim()
+  );
   const warning = !correctAnswer;
-  const warningReason = warning ? 'Chưa tìm thấy đáp án sau chữ "Đáp án:" hoặc "Đáp án."' : '';
+  const warningReason = warning ? 'Chưa chọn đáp án' : '';
 
   return {
     id: generateUid('p3'),
     number,
     content,
+    images: stemImgs.length > 0 ? stemImgs : undefined,
     correctAnswer,
     warning,
     warningReason,
@@ -1524,26 +1711,90 @@ function parseExamBlocks(
     currentQuestionBlocks = [];
   };
 
-  for (const block of blocks) {
+  // Helper to check if a block is purely image(s) (no text)
+  const isImageOnlyBlock = (b: BlockItem) =>
+    b.type === 'line' &&
+    /<img\b/i.test(b.marked) &&
+    stripUnderlineMarkers(b.marked).replace(/<img\b[^>]*>/gi, '').trim().length === 0;
+
+  // Smart floating-image reassignment: if an image-only block sits right before "Câu X."
+  // and Câu X mentions figure keywords while the previous question doesn't, hold it for Câu X!
+  let pendingLeadingImages: BlockItem[] = [];
+  let inAnswerKeySection = false;
+  const answerKeyBlocks: BlockItem[] = [];
+
+  const isAnswerKeyHeader = (plain: string): boolean => {
+    const t = plain.replace(/\s+/g, ' ').trim();
+    if (!t || t.length > 80) return false;
+    return /^(?:BẢNG\s+)?ĐÁP\s+ÁN(?:\s+(?:THAM\s+KHẢO|CHÍNH\s+THỨC|CHI\s+TIẾT|ĐỀ(?:\s*\S+)?|PHẦN\s+[IVX123]+))?[\s:\.\-]*$/i.test(
+      t
+    );
+  };
+
+  for (let idx = 0; idx < blocks.length; idx += 1) {
+    const block = blocks[idx];
+
+    if (block.type === 'line' && isAnswerKeyHeader(block.plain)) {
+      flushQuestion();
+      inAnswerKeySection = true;
+      pendingLeadingImages = [];
+      continue;
+    }
+
+    if (inAnswerKeySection) {
+      answerKeyBlocks.push(block);
+      continue;
+    }
+
     if (block.type === 'line') {
       const sectionHit = detectSectionHeader(block.plain);
       if (sectionHit) {
         flushQuestion();
         currentSection = sectionHit;
+        pendingLeadingImages = [];
         continue;
       }
 
       const qMatch = block.plain.trim().match(/^Câu\s+(\d+)\s*[\.\:\)]\s*/i);
       if (qMatch) {
+        // Inspect upcoming text of this new question to see if it refers to a figure
+        const nextQuestionPreviewLines: string[] = [block.plain];
+        for (let k = idx + 1; k < Math.min(blocks.length, idx + 5); k += 1) {
+          if (/^Câu\s+\d+\s*[\.\:\)]/i.test(blocks[k].plain.trim())) break;
+          nextQuestionPreviewLines.push(blocks[k].plain);
+        }
+        const nextMentionsFigure = mentionsFigureKeyword(nextQuestionPreviewLines.join(' '));
+        const prevStemText = currentQuestionBlocks.map((b) => b.plain).join(' ');
+        const prevMentionsFigure = mentionsFigureKeyword(prevStemText);
+
+        // Pull trailing image-only blocks off the previous question when appropriate
+        const stolenImages: BlockItem[] = [];
+        if (nextMentionsFigure && !prevMentionsFigure && currentQuestionBlocks.length > 0) {
+          while (
+            currentQuestionBlocks.length > 0 &&
+            isImageOnlyBlock(currentQuestionBlocks[currentQuestionBlocks.length - 1])
+          ) {
+            stolenImages.unshift(currentQuestionBlocks.pop()!);
+          }
+        }
+
         flushQuestion();
         currentQuestionNum = parseInt(qMatch[1], 10);
+
+        if (pendingLeadingImages.length > 0) {
+          currentQuestionBlocks.push(...pendingLeadingImages);
+          pendingLeadingImages = [];
+        }
+        if (stolenImages.length > 0) {
+          currentQuestionBlocks.push(...stolenImages);
+        }
 
         const strippedMarked = block.marked.replace(
           /^\s*(?:\[\[U\]\])?\s*Câu\s+\d+\s*(?:\[\[\/U\]\])?\s*[\.\:\)]?(?:\[\[\/U\]\])?\s*/i,
           ''
         );
         const strippedPlain = stripUnderlineMarkers(strippedMarked);
-        if (strippedPlain.trim()) {
+        if (strippedPlain.trim() || /<img\b/i.test(strippedMarked)) {
           currentQuestionBlocks.push({
             type: 'line',
             marked: strippedMarked,
@@ -1556,10 +1807,124 @@ function parseExamBlocks(
 
     if (currentQuestionNum !== null) {
       currentQuestionBlocks.push(block);
+    } else if (isImageOnlyBlock(block)) {
+      pendingLeadingImages.push(block);
     }
   }
 
   flushQuestion();
+
+  // Apply end-of-exam answer key section (tables or lines) to fill any missing answers
+  if (answerKeyBlocks.length > 0) {
+    let keySection: SectionKey = 'part1';
+    const p1Text: string[] = [];
+    const p2Text: string[] = [];
+    const p3Text: string[] = [];
+
+    const pushKeyLine = (text: string) => {
+      const clean = stripUnderlineMarkers(text).replace(/\s+/g, ' ').trim();
+      if (!clean) return;
+      if (keySection === 'part1') p1Text.push(clean);
+      else if (keySection === 'part2') p2Text.push(clean);
+      else p3Text.push(clean);
+    };
+
+    for (const kb of answerKeyBlocks) {
+      if (kb.type === 'line') {
+        const sec = detectSectionHeader(kb.plain);
+        if (sec) {
+          keySection = sec;
+          continue;
+        }
+        pushKeyLine(kb.plain);
+      } else if (kb.type === 'table' && kb.tableCellsMarked && kb.tableCellsMarked.length > 0) {
+        const rawCells = kb.tableCellsMarked.map((c) =>
+          stripUnderlineMarkers(c).replace(/\s+/g, ' ').trim()
+        );
+        // Handle 2-row horizontal answer tables (Row 1: 1, 2, 3...; Row 2: A, B, C...)
+        const trMatch = kb.marked.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
+        if (trMatch.length >= 2) {
+          for (let r = 0; r + 1 < trMatch.length; r += 2) {
+            const topCells = Array.from(
+              trMatch[r].matchAll(/<(?:td|th)[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)
+            ).map((m) =>
+              stripUnderlineMarkers(m[1].replace(/<[^>]+>/g, ' '))
+                .replace(/\s+/g, ' ')
+                .trim()
+            );
+            const botCells = Array.from(
+              trMatch[r + 1].matchAll(/<(?:td|th)[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)
+            ).map((m) =>
+              stripUnderlineMarkers(m[1].replace(/<[^>]+>/g, ' '))
+                .replace(/\s+/g, ' ')
+                .trim()
+            );
+            const paired: string[] = [];
+            for (let c = 0; c < Math.min(topCells.length, botCells.length); c += 1) {
+              const numMatch = topCells[c].match(/(\d+)/);
+              if (numMatch && botCells[c]) {
+                paired.push(`${numMatch[1]}: ${botCells[c]}`);
+              }
+            }
+            if (paired.length > 0) {
+              pushKeyLine(keySection === 'part3' ? paired.join('; ') : paired.join(' '));
+              continue;
+            }
+          }
+        }
+        // Fallback: feed cell texts directly
+        for (const c of rawCells) {
+          pushKeyLine(c);
+        }
+      } else if (kb.plain && kb.plain !== '[Bảng số liệu]') {
+        pushKeyLine(kb.plain);
+      }
+    }
+
+    const p1Key = parsePart1AnswerKey(p1Text.join(' '));
+    for (const q of part1) {
+      if (!q.correctAnswer && p1Key[q.number]) {
+        const key = p1Key[q.number];
+        const matchedOpt = q.options.find((o) => o.key === key);
+        q.correctAnswer = key;
+        q.correctOptionId = matchedOpt?.id;
+        q.warning = q.options.length < 4;
+        q.warningReason = q.options.length < 4 ? `Chỉ đọc được ${q.options.length}/4 phương án` : '';
+      }
+    }
+
+    const p2Key = parsePart2AnswerKey(p2Text.join('; '));
+    for (const q of part2) {
+      const rec = p2Key[q.number];
+      if (!rec) continue;
+      let changed = false;
+      for (const st of q.statements) {
+        if (st.correct === null && typeof rec[st.key] === 'boolean') {
+          st.correct = rec[st.key]!;
+          changed = true;
+        }
+      }
+      if (changed) {
+        const missing = q.statements.some((s) => s.correct === null);
+        q.warning = q.statements.length < 4 || missing;
+        q.warningReason =
+          q.statements.length < 4
+            ? `Chỉ đọc được ${q.statements.length}/4 ý`
+            : missing
+              ? 'Chưa chọn đáp án'
+              : '';
+      }
+    }
+
+    const p3Key = parsePart3AnswerKey(p3Text.join('\n'));
+    for (const q of part3) {
+      if (!q.correctAnswer && p3Key[q.number]) {
+        q.correctAnswer = p3Key[q.number];
+        q.warning = false;
+        q.warningReason = '';
+      }
+    }
+  }
 
   return {
     id: generateUid('exam'),
@@ -1655,10 +2020,8 @@ export async function parseDocxFile(
     throw new Error('Không tìm thấy nội dung word/document.xml trong file .docx.');
   }
 
-  const [{ relsMap, mediaDataUrls, imageCount }, styleUnderlineMap] = await Promise.all([
-    buildMediaMap(zip),
-    buildStyleUnderlineMap(zip),
-  ]);
+  const [{ relsMap, mediaDataUrls, imageCount, hasMathTypeOrWmf }, styleUnderlineMap] =
+    await Promise.all([buildMediaMap(zip), buildStyleUnderlineMap(zip)]);
   const docXml = await docFile.async('text');
   const xmlDoc = new DOMParser().parseFromString(docXml, 'application/xml');
 
@@ -1712,5 +2075,27 @@ export async function parseDocxFile(
   }
 
   const defaultName = file.name.replace(/\.docx$/i, '').trim() || 'Đề thi mới';
-  return parseExamBlocksFromList(defaultName, allBlocks, options, imageCount);
+  const result = parseExamBlocksFromList(defaultName, allBlocks, options, imageCount);
+
+  const hasVectorShapesOrCharts = Array.from(xmlDoc.getElementsByTagName('*')).some((el) => {
+    const ln = getLocalName(el);
+    if (ln === 'wgp' || ln === 'wsp' || ln === 'chart') return true;
+    const isVml = Boolean(el.namespaceURI?.includes('vml') || el.nodeName.startsWith('v:'));
+    if (!isVml) return false;
+    if (ln === 'group' || ln === 'line') return true;
+    if (ln === 'shape') {
+      // Ignore <v:shape> that simply wraps a readable raster image (<v:imagedata>)
+      return extractImageRelIds(el).length === 0;
+    }
+    return false;
+  });
+
+  if (hasMathTypeOrWmf || hasVectorShapesOrCharts) {
+    const mathTypeMsg =
+      'File Word này có chứa công thức MathType, biểu đồ gốc hoặc bảng biến thiên/hình vẽ vector mà trình duyệt không đọc trực tiếp được. Khuyên dùng: Mở Word → Lưu dưới dạng (Save As) → PDF rồi tải file PDF đó lên đây để hệ thống đọc chuẩn 100% công thức, bảng biến thiên và đồ thị!';
+    result.hasMathTypeOrWmfWarning = true;
+    result.specialWarning = mathTypeMsg;
+  }
+
+  return result;
 }

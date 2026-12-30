@@ -23,6 +23,7 @@ import {
 } from '../utils/mathFormat';
 import { ColorfulBrandName, MathBrandMark, TeacherContact } from './MathBrandMark';
 import { MathText } from './MathText';
+import { QuestionImages } from './QuestionImages';
 
 interface ResultViewProps {
   exam: Exam;
@@ -283,7 +284,10 @@ export function ResultView({
                         <span className="font-bold text-slate-900 text-sm shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
-                        <MathText content={q.content} className="text-sm sm:text-[15px] text-slate-900 min-w-0 flex-1" />
+                        <div className="min-w-0 flex-1">
+                          <MathText content={q.content} className="text-sm sm:text-[15px] text-slate-900" />
+                          <QuestionImages images={q.images} altPrefix={`Hình minh họa Câu ${q.number}`} />
+                        </div>
                       </div>
                       <span
                         className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 whitespace-nowrap ${
@@ -305,11 +309,16 @@ export function ResultView({
 
                         return (
                           <div
-                            key={opt.key}
+                            key={opt.id || opt.key}
                             className={`px-3 py-2 rounded-lg border text-sm flex items-start gap-2 ${style}`}
                           >
                             <span className="font-bold shrink-0">{opt.key}.</span>
-                            <MathText content={opt.text} inline className="min-w-0 flex-1" />
+                            <div className="min-w-0 flex-1">
+                              <MathText content={opt.text} inline />
+                              {opt.images && opt.images.length > 0 && (
+                                <QuestionImages images={opt.images} altPrefix={`Phương án ${opt.key}`} compact />
+                              )}
+                            </div>
                             {isRightOpt && (
                               <span className="text-xs font-semibold text-emerald-700 shrink-0">Đáp án</span>
                             )}
@@ -338,7 +347,10 @@ export function ResultView({
                       <span className="font-bold text-slate-900 text-sm shrink-0 pt-0.5 tabular-nums">
                         Câu {q.number}.
                       </span>
-                      <MathText content={q.content} className="text-sm sm:text-[15px] text-slate-900 min-w-0 flex-1" />
+                      <div className="min-w-0 flex-1">
+                        <MathText content={q.content} className="text-sm sm:text-[15px] text-slate-900" />
+                        <QuestionImages images={q.images} altPrefix={`Hình minh họa Phần II Câu ${q.number}`} />
+                      </div>
                     </div>
 
                     <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden">
@@ -355,7 +367,12 @@ export function ResultView({
                           >
                             <div className="flex items-start gap-2 min-w-0 flex-1">
                               <span className="font-bold shrink-0">{st.key})</span>
-                              <MathText content={st.text} inline className="min-w-0 flex-1 text-slate-800" />
+                              <div className="min-w-0 flex-1">
+                                <MathText content={st.text} inline className="text-slate-800" />
+                                {st.images && st.images.length > 0 && (
+                                  <QuestionImages images={st.images} altPrefix={`Ý ${st.key})`} compact />
+                                )}
+                              </div>
                             </div>
                             <div className="flex flex-wrap items-center gap-3 text-xs shrink-0">
                               <span className="text-slate-600">
@@ -403,7 +420,10 @@ export function ResultView({
                         <span className="font-bold text-slate-900 text-sm shrink-0 pt-0.5 tabular-nums">
                           Câu {q.number}.
                         </span>
-                        <MathText content={q.content} className="text-sm sm:text-[15px] text-slate-900 min-w-0 flex-1" />
+                        <div className="min-w-0 flex-1">
+                          <MathText content={q.content} className="text-sm sm:text-[15px] text-slate-900" />
+                          <QuestionImages images={q.images} altPrefix={`Hình minh họa Phần III Câu ${q.number}`} />
+                        </div>
                       </div>
                       <span
                         className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 whitespace-nowrap ${

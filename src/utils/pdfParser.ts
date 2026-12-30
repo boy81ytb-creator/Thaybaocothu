@@ -1110,8 +1110,8 @@ function detectGridTables(geom: PageGeometry): DetectedTable[] {
     const yLines = clusterNumbers(hs.map((l) => l.y), 4.5);
     const xLines = clusterNumbers(vs.map((l) => l.x), 4.5);
 
-    // Must form at least a 2-row x 2-column grid (3 h-lines x 3 v-lines OR 2x2 outer+inner)
-    if (yLines.length >= 3 && xLines.length >= 3) {
+    // Must form at least a 2-row x 2-column grid (3x3 lines) OR an open-sided variation table frame (2x2 lines)
+    if (yLines.length >= 2 && xLines.length >= 2) {
       tables.push({
         box: {
           x0: xLines[0],
@@ -1134,10 +1134,10 @@ function hasComplexGraphicsInside(box: RectBox, geom: PageGeometry): boolean {
   const inside = geom.graphics.filter(
     (g) =>
       g.kind !== 'vector' && // shaded header cell rects are fine in data tables
-      g.x0 >= box.x0 - 3 &&
-      g.x1 <= box.x1 + 3 &&
-      g.y0 >= box.y0 - 3 &&
-      g.y1 <= box.y1 + 3
+      g.x0 >= box.x0 - 5 &&
+      g.x1 <= box.x1 + 5 &&
+      g.y0 >= box.y0 - 5 &&
+      g.y1 <= box.y1 + 5
   );
   return inside.length > 0;
 }
@@ -1148,7 +1148,7 @@ function buildHtmlTableFromGrid(
 ): { html: string; plain: string; usedRunIndices: number[]; looksLikeOptionLayout: boolean } | null {
   const numRows = table.yLines.length - 1;
   const numCols = table.xLines.length - 1;
-  if (numRows < 2 || numCols < 2 || numRows > 30 || numCols > 18) return null;
+  if (numRows < 1 || numCols < 1 || numRows > 30 || numCols > 18) return null;
 
   // PDF y grows upward, so top row is highest index in yLines
   const grid: PdfRun[][][] = Array.from({ length: numRows }, () =>
@@ -1195,12 +1195,20 @@ function buildHtmlTableFromGrid(
   const flatTexts = cellTexts.flat().filter(Boolean);
   if (flatTexts.length < 2) return null;
 
-  // Detect variation table keywords (Bảng biến thiên) -> better rendered as crisp image!
+  // Detect variation table (Bảng biến thiên) or sign chart -> better rendered as crisp image!
   const joinedAll = flatTexts.join(' ');
-  if (
-    /Bảng\s*biến\s*thiên|f'\s*\(\s*x\s*\)|y'\s*$|[\u2197\u2198\u2191\u2193]/i.test(joinedAll) &&
-    flatTexts.some((t) => /^[+-∞\s]+$/.test(t) || /f'\(x\)|y'|f\(x\)/i.test(t))
-  ) {
+  const hasVariationHeader =
+    /Bảng\s*biến\s*thiên|f'\s*\(\s*x\s*\)|y'\b|g'\s*\(\s*x\s*\)|h'\s*\(\s*x\s*\)/i.test(joinedAll) ||
+    flatTexts.some((t) => /^(?:x|y'|y|f'\(x\)|f\(x\)|g'\(x\)|g\(x\))$/i.test(t.trim()));
+  const hasVariationSymbols =
+    /[\u2197\u2198\u2191\u2193\u27F6\u2192\u21D7\u21D8∞]/.test(joinedAll) ||
+    flatTexts.some((t) => /^[+\-−∞\s0]+$/.test(t.trim()) && /[+\-−]/.test(t));
+
+  if (hasVariationHeader && hasVariationSymbols) {
+    return null;
+  }
+  // Open-sided 1-row/1-col table that isn't a variation table should be ignored
+  if (numRows < 2 || numCols < 2) {
     return null;
   }
 
@@ -1248,8 +1256,8 @@ function cropCanvasRegion(
   const ch = Math.round(py1 - py0);
   if (cw < 16 || ch < 16) return null;
 
-  // Limit max output width for compact crisp storage
-  const maxOutW = 920;
+  // Limit max output width for compact crisp storage (fits Google Apps Script 600KB budget)
+  const maxOutW = 760;
   const outScale = cw > maxOutW ? maxOutW / cw : 1;
   const ow = Math.max(1, Math.round(cw * outScale));
   const oh = Math.max(1, Math.round(ch * outScale));
@@ -1278,7 +1286,7 @@ function cropCanvasRegion(
     // Ignore getImageData errors
   }
 
-  return outCanvas.toDataURL('image/jpeg', 0.84);
+  return outCanvas.toDataURL('image/jpeg', 0.78);
 }
 
 /**
@@ -1442,16 +1450,16 @@ export async function parsePdfFile(
         return w >= 26 && h >= 26 && !isPageBackgroundBox(b, pageWidth, pageHeight);
       });
 
-      // Expand crop boxes slightly to catch nearby axis labels (O, x, y, numbers)
+      // Expand crop boxes to catch nearby chart titles, axis labels, legends, and numbers
       // while NEVER swallowing question headers or option text!
       const expandedCropBoxes: RectBox[] = finalCropBoxes.map((rawBox) => {
         let box = { ...rawBox };
         for (const r of rawRuns) {
           const txt = r.str.trim();
-          if (!txt || txt.length > 14 || isProtectedExamText(txt)) continue;
+          if (!txt || txt.length > 45 || isProtectedExamText(txt)) continue;
           const cx = (r.x0 + r.x1) / 2;
           const cy = r.y + r.h * 0.3;
-          if (pointInBox(cx, cy, rawBox, 12)) {
+          if (pointInBox(cx, cy, rawBox, 22)) {
             box = unionBoxes(box, {
               x0: r.x0,
               y0: r.y - 2,
@@ -1497,7 +1505,7 @@ export async function parsePdfFile(
             }).promise;
 
             for (const cropBox of expandedCropBoxes) {
-              const dataUrl = cropCanvasRegion(pageCanvas, hiViewport, cropBox, 6);
+              const dataUrl = cropCanvasRegion(pageCanvas, hiViewport, cropBox, 20);
               if (dataUrl) {
                 totalImagesExtracted += 1;
                 positioned.push({

@@ -65,40 +65,75 @@ function drawFromDeck<T extends { id: string }>(
 }
 
 /**
- * Shuffle A/B/C/D options inside a Part I question and update correctAnswer to the new letter.
+ * Deep clone & shuffle A/B/C/D options inside a Part I question (for `bank` mode ONLY).
+ * Assigns stable unique IDs per option so correctAnswer & correctOptionId stay 100% consistent
+ * and never mutate the source question bank.
  */
 function shufflePart1Options(q: Part1Question, displayNumber: number): Part1Question {
   const optionKeys: OptionKey[] = ['A', 'B', 'C', 'D'];
-  const originalCorrectText =
-    q.options.find((o) => o.key === q.correctAnswer)?.text ?? null;
-
-  const tagged = q.options.map((opt) => ({
-    text: opt.text,
-    isCorrect: q.correctAnswer ? opt.key === q.correctAnswer : false,
+  const clonedOptions = q.options.map((opt, idx) => ({
+    ...opt,
+    id: opt.id || `${q.id}_opt_${idx}_${opt.key}`,
+    images: opt.images ? [...opt.images] : undefined,
   }));
 
-  const shuffled = fisherYatesShuffle(tagged);
+  const targetCorrectId =
+    q.correctOptionId && clonedOptions.some((o) => o.id === q.correctOptionId)
+      ? q.correctOptionId
+      : clonedOptions.find((o) => o.key === q.correctAnswer)?.id || '';
+
+  const shuffled = fisherYatesShuffle(clonedOptions);
   let newCorrect: OptionKey | '' = '';
+  let newCorrectId = '';
 
   const newOptions = shuffled.map((item, idx) => {
-    const key = optionKeys[idx] || q.options[idx]?.key || 'A';
-    if (item.isCorrect && !newCorrect) {
+    const key = optionKeys[idx] || item.key || 'A';
+    if (targetCorrectId && item.id === targetCorrectId) {
       newCorrect = key;
+      newCorrectId = item.id;
     }
-    return { key, text: item.text };
+    return {
+      ...item,
+      key,
+    };
   });
 
-  // Safety fallback if text matched
-  if (!newCorrect && originalCorrectText !== null) {
-    const found = newOptions.find((o) => o.text === originalCorrectText);
-    if (found) newCorrect = found.key;
+  // Safety fallback: match by original key only if targetCorrectId was somehow absent
+  if (!newCorrect && q.correctAnswer) {
+    const fallbackOpt = newOptions.find((o) => o.key === q.correctAnswer);
+    if (fallbackOpt) {
+      newCorrect = fallbackOpt.key;
+      newCorrectId = fallbackOpt.id || '';
+    }
   }
 
   return {
     ...q,
+    images: q.images ? [...q.images] : undefined,
     number: displayNumber,
     options: newOptions,
     correctAnswer: newCorrect,
+    correctOptionId: newCorrectId || undefined,
+  };
+}
+
+function clonePart2Question(q: Part2Question, displayNumber: number): Part2Question {
+  return {
+    ...q,
+    number: displayNumber,
+    images: q.images ? [...q.images] : undefined,
+    statements: q.statements.map((st) => ({
+      ...st,
+      images: st.images ? [...st.images] : undefined,
+    })),
+  };
+}
+
+function clonePart3Question(q: Part3Question, displayNumber: number): Part3Question {
+  return {
+    ...q,
+    number: displayNumber,
+    images: q.images ? [...q.images] : undefined,
   };
 }
 
@@ -151,13 +186,14 @@ export function generateBankCycle(bank: Exam, cycleNumber = 1): BankCycleState {
     const variantCode = `${bank.code} - Đề ${i}`;
     variants.push({
       ...bank,
+      scoring: { ...bank.scoring },
       id: `${bank.id}__c${cycleNumber}_v${i}`,
       code: variantCode,
       title: `${bank.title} (Đề ${i})`,
       mode: 'fixed',
       part1: r1.picked.map((q, idx) => shufflePart1Options(q, idx + 1)),
-      part2: r2.picked.map((q, idx) => ({ ...q, number: idx + 1 })),
-      part3: r3.picked.map((q, idx) => ({ ...q, number: idx + 1 })),
+      part2: r2.picked.map((q, idx) => clonePart2Question(q, idx + 1)),
+      part3: r3.picked.map((q, idx) => clonePart3Question(q, idx + 1)),
     });
   }
 

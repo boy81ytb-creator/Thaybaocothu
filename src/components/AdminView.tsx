@@ -1152,7 +1152,7 @@ export function AdminView({
                     <Loader2 className="w-8 h-8 mx-auto animate-spin" />
                     <div className="text-sm font-semibold">
                       {parsingType === 'pdf'
-                        ? 'Đang đọc file PDF (nhận diện gạch chân & câu hỏi)...'
+                        ? 'Đang đọc PDF (nhận diện gạch chân, biểu đồ, bảng biến thiên & bảng số liệu)...'
                         : 'Đang giải nén & đọc file Word...'}
                     </div>
                   </div>
@@ -1170,7 +1170,7 @@ export function AdminView({
                       {configDuration} phút
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      Với file PDF: hỗ trợ tốt nhất file xuất trực tiếp từ Word/Google Docs (có văn bản & nét gạch chân). File ảnh/scan nên dùng bản .docx gốc.
+                      Với file PDF: tự động trích xuất biểu đồ, đồ thị, hình vẽ, bảng biến thiên và bảng số liệu chuẩn xác; câu nào thiếu đáp án sẽ được tô vàng để Thầy/Cô chọn tay nhanh.
                     </div>
                   </div>
                 )}

@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { parseGeminiJson } from './src/utils/safeJsonParse';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,11 +39,7 @@ function parseDataUrl(dataUrl: string): { mimeType: string; data: string } | nul
 }
 
 function parseJsonFromModelText(raw: string | undefined): unknown {
-  if (!raw) throw new Error('Mô hình AI không trả về dữ liệu.');
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
-  return JSON.parse(candidate);
+  return parseGeminiJson(raw);
 }
 
 const VISUAL_BOX_SCHEMA = {
@@ -248,7 +245,7 @@ QUY TẮC BẮT BUỘC:
    - Nếu trong ảnh có gạch chân, tô đỏ, tô vàng (highlight), in màu khác rõ ràng hoặc khoanh tròn đáp án đúng cho Phần I -> điền "A" | "B" | "C" | "D". Nếu KHÔNG có bất kỳ dấu đáp án nào -> BẮT BUỘC để chuỗi rỗng "" (TUYỆT ĐỐI KHÔNG tự đoán hoặc gán bừa A!).
    - Phần II: nếu ý a/b/c/d có gạch chân/tô đỏ/tô màu đánh dấu Đúng -> true; nếu có đánh dấu Sai rõ -> false; nếu KHÔNG có dấu đáp án nào cho ý đó -> BẮT BUỘC để null.
    - Phần III: nếu có dòng "Đáp án:" / "Đáp số:" -> điền nguyên giá trị (chuẩn dấu phẩy thập phân VN nếu có); nếu không có -> để "".
-6. Trả về đúng JSON hợp lệ, không thêm lời giải thích ngoài JSON.`;
+6. Trả về đúng JSON hợp lệ, không thêm lời giải thích ngoài JSON. QUAN TRỌNG: Mọi dấu gạch chéo ngược "\\" của LaTeX bên trong chuỗi JSON PHẢI được escape kép thành "\\\\" (ví dụ: "\\\\frac{a}{b}", "\\\\overline{x}", "\\\\sqrt{2}", "\\\\omega", "\\\\text{cm}", "\\\\neq") để JSON luôn parse thành công 100%.`;
 
 async function startServer() {
   const app = express();

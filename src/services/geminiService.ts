@@ -1,3 +1,5 @@
+import { parseGeminiJson } from '../utils/safeJsonParse';
+
 const GEMINI_KEY_STORAGE = 'tb_ct_gemini_api_key_v1';
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
@@ -99,9 +101,7 @@ function parseDataUrl(dataUrl: string): { mimeType: string; data: string } | nul
 }
 
 function parseJsonLoose<T>(raw: string): T {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  return JSON.parse(fenced ? fenced[1].trim() : trimmed) as T;
+  return parseGeminiJson<T>(raw);
 }
 
 /**
@@ -154,7 +154,8 @@ Lưu ý:
 - CHỈ chuyển bảng số liệu thống kê/ghép nhóm thành <table>...</table>.
 - TUYỆT ĐỐI KHÔNG chuyển bảng biến thiên (BBT) / bảng xét dấu thành HTML <table>! BẮT BUỘC trả tọa độ visualBoxes [ymin,xmin,ymax,xmax] (thang 0..1000) cho MỌI BBT, bảng xét dấu, đồ thị, biểu đồ (gồm cả trục, nhãn, tiêu đề, legend, số %), hình học không gian/Oxyz, khoanh rộng đủ không cắt mép.
 - Nếu có bảng đáp án cuối đề ("ĐÁP ÁN"), tách vào answerKeys.
-- Không tự đoán đáp án! Không có dấu gạch chân/tô đỏ/tô màu -> part1 correctAnswer="", part2 correct=null, part3 correctAnswer="".`;
+- Không tự đoán đáp án! Không có dấu gạch chân/tô đỏ/tô màu -> part1 correctAnswer="", part2 correct=null, part3 correctAnswer="".
+- QUAN TRỌNG: Trong JSON, mọi dấu "\\" của LaTeX BẮT BUỘC escape kép thành "\\\\" (vd: "\\\\frac{1}{2}", "\\\\overline{x}", "\\\\sqrt{x}", "\\\\omega").`;
 
 export async function extractPdfBatchWithGemini(
   pageImages: string[],
@@ -172,13 +173,19 @@ export async function extractPdfBatchWithGemini(
     });
 
     if (res.status !== 404 && res.status !== 405) {
-      const json = (await res.json()) as {
-        ok?: boolean;
-        data?: VisionExtractedExam;
-        error?: string;
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || `Lỗi trích xuất PDF (${res.status}).`);
+      const rawText = await res.text();
+      let json: { ok?: boolean; data?: VisionExtractedExam; error?: string } | null = null;
+      try {
+        json = JSON.parse(rawText) as {
+          ok?: boolean;
+          data?: VisionExtractedExam;
+          error?: string;
+        };
+      } catch {
+        throw new Error(`Máy chủ AI trả về dữ liệu không hợp lệ (${res.status}).`);
+      }
+      if (!res.ok || !json?.ok || !json?.data) {
+        throw new Error(json?.error || `Lỗi trích xuất PDF (${res.status}).`);
       }
       return json.data;
     }
@@ -244,13 +251,19 @@ export async function suggestAnswersWithGemini(questions: {
     });
 
     if (res.status !== 404 && res.status !== 405) {
-      const json = (await res.json()) as {
-        ok?: boolean;
-        data?: SuggestedAnswersResponse;
-        error?: string;
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || `Lỗi AI gợi ý đáp án (${res.status}).`);
+      const rawText = await res.text();
+      let json: { ok?: boolean; data?: SuggestedAnswersResponse; error?: string } | null = null;
+      try {
+        json = JSON.parse(rawText) as {
+          ok?: boolean;
+          data?: SuggestedAnswersResponse;
+          error?: string;
+        };
+      } catch {
+        throw new Error(`Máy chủ AI trả về dữ liệu không hợp lệ (${res.status}).`);
+      }
+      if (!res.ok || !json?.ok || !json?.data) {
+        throw new Error(json?.error || `Lỗi AI gợi ý đáp án (${res.status}).`);
       }
       return json.data;
     }

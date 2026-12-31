@@ -76,6 +76,25 @@ export default function App() {
     void refreshExams();
   }, [refreshExams]);
 
+  // Keep open tabs on other browsers in sync when announcements/exams are deleted or updated
+  useEffect(() => {
+    let lastSyncAt = Date.now();
+    const syncIfStale = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (view === 'exam') return;
+      const now = Date.now();
+      if (now - lastSyncAt < 20000) return;
+      lastSyncAt = now;
+      void refreshExams();
+    };
+    document.addEventListener('visibilitychange', syncIfStale);
+    window.addEventListener('focus', syncIfStale);
+    return () => {
+      document.removeEventListener('visibilitychange', syncIfStale);
+      window.removeEventListener('focus', syncIfStale);
+    };
+  }, [refreshExams, view]);
+
   const handleStartExam = (exam: Exam, student: StudentInfo, sourceBankId?: string) => {
     setActiveExam(exam);
     setActiveSourceBankId(sourceBankId);

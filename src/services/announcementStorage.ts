@@ -128,16 +128,32 @@ export function saveLocalAnnouncements(list: Announcement[]): void {
   }
 }
 
+export function isTombstonedAnnouncement(item: Partial<Announcement> | null | undefined): boolean {
+  if (!item) return false;
+  return item.deleted === true || item.title === '__DELETED__';
+}
+
 export function mergeAnnouncements(
   localList: Announcement[],
-  remoteList: Announcement[]
+  remoteList: Announcement[],
+  deletedRemoteIds: Set<string> = new Set()
 ): Announcement[] {
-  const map = new Map<string, Announcement>();
+  const localById = new Map<string, Announcement>();
   for (const item of localList) {
-    map.set(item.id, item);
+    localById.set(item.id, item);
   }
+
+  const deletedIds = new Set<string>(deletedRemoteIds);
+  const remoteIds = new Set<string>();
+  const map = new Map<string, Announcement>();
+
   for (const remote of remoteList) {
-    const existing = map.get(remote.id);
+    if (isTombstonedAnnouncement(remote)) {
+      deletedIds.add(remote.id);
+      continue;
+    }
+    remoteIds.add(remote.id);
+    const existing = localById.get(remote.id);
     if (!existing) {
       map.set(remote.id, { ...remote, syncScope: 'sheet' });
       continue;
@@ -154,8 +170,21 @@ export function mergeAnnouncements(
             ? { ...remote.attachment, dataUrl: existing.attachment?.dataUrl }
             : undefined,
       });
+    } else {
+      map.set(remote.id, { ...existing, syncScope: 'sheet' });
     }
   }
+
+  // Only keep local-only items that were never synced to Google Sheet (and not tombstoned).
+  // Any item with syncScope === 'sheet' (or legacy undefined) that is absent from remoteList
+  // has been deleted on the server and MUST be removed from this browser as well.
+  for (const local of localList) {
+    if (remoteIds.has(local.id) || deletedIds.has(local.id)) continue;
+    if (local.syncScope === 'local') {
+      map.set(local.id, local);
+    }
+  }
+
   return sortAnnouncements(Array.from(map.values()));
 }
 

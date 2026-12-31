@@ -3,6 +3,7 @@ import { SAMPLE_EXAMS } from '../data/sampleExams';
 import type { Announcement, Exam, SubmissionRecord, WrongAnswerItem } from '../types/exam';
 import {
   deleteAttachmentBlob,
+  isTombstonedAnnouncement,
   loadLocalAnnouncements,
   mergeAnnouncements,
   saveAttachmentBlob,
@@ -173,6 +174,7 @@ function extractAnnouncementFromExamRecord(exam: Exam): Announcement | null {
           ? parsed.attachment
           : undefined,
       syncScope: 'sheet',
+      deleted: Boolean(parsed.deleted),
     };
   } catch {
     return null;
@@ -211,6 +213,7 @@ export async function fetchExamsFromSheet(): Promise<{
 
     const parsedExams: Exam[] = [];
     const parsedAnnouncements: Announcement[] = [];
+    const deletedRemoteIds = new Set<string>();
     for (const item of rawList) {
       if (item && typeof item === 'object') {
         const normalized = normalizeRemoteExam(item as Record<string, unknown>);
@@ -220,7 +223,13 @@ export async function fetchExamsFromSheet(): Promise<{
           normalized.grade === ANNOUNCEMENT_GRADE_TAG
         ) {
           const ann = extractAnnouncementFromExamRecord(normalized);
-          if (ann) parsedAnnouncements.push(ann);
+          if (ann) {
+            if (isTombstonedAnnouncement(ann)) {
+              deletedRemoteIds.add(ann.id);
+            } else {
+              parsedAnnouncements.push(ann);
+            }
+          }
         } else {
           parsedExams.push(normalized);
         }
@@ -233,6 +242,10 @@ export async function fetchExamsFromSheet(): Promise<{
         if (rawAnn && typeof rawAnn === 'object') {
           const a = rawAnn as Partial<Announcement>;
           if (a.id && a.title) {
+            if (isTombstonedAnnouncement(a)) {
+              deletedRemoteIds.add(String(a.id));
+              continue;
+            }
             parsedAnnouncements.push({
               id: String(a.id),
               title: String(a.title),
@@ -245,13 +258,26 @@ export async function fetchExamsFromSheet(): Promise<{
               externalUrl: a.externalUrl ? String(a.externalUrl) : undefined,
               attachment: a.attachment,
               syncScope: 'sheet',
+              deleted: Boolean(a.deleted),
             });
           }
         }
       }
     }
 
-    const mergedAnnouncements = mergeAnnouncements(loadLocalAnnouncements(), parsedAnnouncements);
+    const previousLocal = loadLocalAnnouncements();
+    const mergedAnnouncements = mergeAnnouncements(
+      previousLocal,
+      parsedAnnouncements,
+      deletedRemoteIds
+    );
+    const keptIds = new Set(mergedAnnouncements.map((item) => item.id));
+    for (const old of previousLocal) {
+      if (!keptIds.has(old.id) && old.attachment?.id) {
+        void deleteAttachmentBlob(old.attachment.id);
+      }
+    }
+
     saveLocalAnnouncements(mergedAnnouncements);
     saveCachedExams(parsedExams);
 
@@ -1353,11 +1379,60 @@ export async function deleteAnnouncementFromSheet(
       isSample: false,
     };
     const res = await deleteExamFromSheet(pass, carrierExam);
-    if (!res.ok) {
-      return {
-        ok: true,
-        message: `Đã xóa trên thiết bị này (Google Sheet: ${res.message || 'chưa phản hồi'}).`,
+
+    // Verify whether the carrier row is actually gone from Google Sheet.
+    // If delete_exam didn't remove it (e.g. older Apps Script or ID mismatch),
+    // write a soft-delete tombstone via save_exam so every other browser hides & purges it.
+    let stillExistsRemotely = !res.ok;
+    try {
+      const check = await fetchExamsFromSheet();
+      if (!check.error && check.announcements.some((a) => a.id === announcement.id)) {
+        stillExistsRemotely = true;
+      } else if (!check.error) {
+        stillExistsRemotely = false;
+      }
+    } catch {
+      // Fall back to delete_exam result
+    }
+
+    if (stillExistsRemotely) {
+      const nowIso = new Date().toISOString();
+      const tombstonePayload: Announcement = {
+        id: announcement.id,
+        title: '__DELETED__',
+        content: '',
+        type: announcement.type,
+        pinned: false,
+        active: false,
+        createdAt: announcement.createdAt || nowIso,
+        updatedAt: nowIso,
+        syncScope: 'sheet',
+        deleted: true,
       };
+      const tombstoneCarrier: Exam = {
+        ...carrierExam,
+        title: '__DELETED__',
+        part1: [
+          {
+            id: 'meta',
+            number: 1,
+            content: JSON.stringify(tombstonePayload),
+            options: [],
+            correctAnswer: '',
+          },
+        ],
+        updatedAt: nowIso,
+      };
+      const tombRes = await saveExamToSheet(pass, tombstoneCarrier);
+      if (!tombRes.ok) {
+        return {
+          ok: true,
+          message: `Đã xóa trên thiết bị này (Google Sheet: ${res.message || tombRes.message || 'chưa phản hồi'}).`,
+        };
+      }
+      // Make sure local cache stays purged
+      const after = loadLocalAnnouncements().filter((item) => item.id !== announcement.id);
+      saveLocalAnnouncements(after);
     }
   }
 

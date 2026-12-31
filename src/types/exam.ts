@@ -185,6 +185,7 @@ export interface Announcement {
   externalUrl?: string;
   attachment?: ScheduleAttachment;
   syncScope?: 'sheet' | 'local';
+  deleted?: boolean;
 }
 
 export interface StudentHistoryEntry {

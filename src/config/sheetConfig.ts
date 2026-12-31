@@ -55,7 +55,3 @@ export const DEFAULT_BANK_COUNTS = {
 };
 
 export const DEFAULT_DURATION_MINUTES = 45;
-
-export const SHOW_TRIAL_ENDED_NOTICE = true;
-export const TRIAL_ENDED_MESSAGE =
-  'Sever thử nghiệm đã kết thúc, quý khách vui lòng liên hệ Admin để nâng cấp. Trân trọng!';

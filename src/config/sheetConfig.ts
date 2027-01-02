@@ -55,3 +55,6 @@ export const DEFAULT_BANK_COUNTS = {
 };
 
 export const DEFAULT_DURATION_MINUTES = 45;
+
+export const SHOW_ENTRY_NOTICE = true;
+export const ENTRY_NOTICE_IMAGE = '/assets/aistudio/IMG_4883_a3ce30e4.jpeg';

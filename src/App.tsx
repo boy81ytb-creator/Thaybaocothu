@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ENTRY_NOTICE_IMAGE, SHOW_ENTRY_NOTICE } from './config/sheetConfig';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminView } from './components/AdminView';
 import { ExamTakingView } from './components/ExamTakingView';
@@ -73,11 +74,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (SHOW_ENTRY_NOTICE) return;
     void refreshExams();
   }, [refreshExams]);
 
   // Keep open tabs on other browsers in sync when announcements/exams are deleted or updated
   useEffect(() => {
+    if (SHOW_ENTRY_NOTICE) return;
     let lastSyncAt = Date.now();
     const syncIfStale = () => {
       if (document.visibilityState !== 'visible') return;
@@ -284,6 +287,18 @@ export default function App() {
     setView('exam');
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
+
+  if (SHOW_ENTRY_NOTICE) {
+    return (
+      <div className="min-h-screen w-full bg-[#0a0a0a] flex items-center justify-center p-4">
+        <img
+          src={ENTRY_NOTICE_IMAGE}
+          alt="This page doesn't exist"
+          className="w-full max-w-3xl h-auto object-contain select-none"
+        />
+      </div>
+    );
+  }
 
   return (
     <>
